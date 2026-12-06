@@ -7,7 +7,7 @@
       
 # KWin Saturation
 
-A KWin 6 native effect that applies a global saturation/vibrance boost...
+A KWin 6 native effect that applies a global saturation/vibrance boost.
     </td>
   </tr>
 </table>
@@ -50,7 +50,8 @@ chmod +x autoinstall.sh
 
 The installer requests `sudo` access for dependencies and system installation.
 Package managers show their normal confirmation prompts. On Arch/CachyOS, it
-also performs a full system upgrade to avoid partial upgrades.
+asks whether to run a full system upgrade first (default: yes) to avoid
+partial upgrades.
 
 **After installation, log out of KDE Plasma and log back in.** Then open
 **Digital Vibrance** from the application menu or run `kwin-saturation-gui`.
@@ -66,6 +67,8 @@ chmod +x autoinstall.sh
 
 The installer requires a writable source directory and keeps build files in
 `build-autoinstall/`. Run it again after source changes to rebuild and reinstall.
+It builds the local source as is; add `--update` to fast-forward a Git checkout
+from its upstream branch before building.
 Immutable Fedora variants such as Kinoite require a separate installation
 method and are not handled by this script.
 
@@ -115,6 +118,11 @@ sudo cmake --install build
 ```
 
 **Log out and log back in** so KWin can load the installed effect.
+
+Installing also creates a **Digital Vibrance** launcher on the installing
+user's desktop (if a `Desktop` folder exists) and refreshes icon caches. Pass
+`-DINSTALL_DESKTOP_SHORTCUT=OFF` to the first `cmake` command to skip this.
+It is always skipped when `DESTDIR` is set, as in distribution packaging.
 
 ## Usage
 

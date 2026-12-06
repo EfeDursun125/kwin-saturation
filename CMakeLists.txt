@@ -115,40 +115,56 @@ install(FILES kwin-saturation.svg
 	RENAME kwin-saturation.svg
 )
 
-# Copy launcher to User's Desktop as "Digital Vibrance" (without .desktop) upon installation
-set(PROJ_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
-install(CODE "
-	set(SOURCE_DIR \"${PROJ_SOURCE_DIR}\")
-	if(DEFINED ENV{SUDO_USER} AND NOT \"\$ENV{SUDO_USER}\" STREQUAL \"root\")
-		set(TARGET_DESKTOP_DIR \"/home/\$ENV{SUDO_USER}/Desktop\")
-		set(USER_NAME \"\$ENV{SUDO_USER}\")
-	else()
-		set(TARGET_DESKTOP_DIR \"\$ENV{HOME}/Desktop\")
+# Copy launcher to User's Desktop as "Digital Vibrance" (without .desktop) upon installation.
+# This touches the installing user's home directory and the running system's
+# caches, so it is optional and always skipped for staged (DESTDIR) installs.
+option(INSTALL_DESKTOP_SHORTCUT "Create a Digital Vibrance launcher on the installing user's desktop and refresh icon caches" ON)
+if(INSTALL_DESKTOP_SHORTCUT)
+	set(PROJ_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+	set(PROJ_ICON_DIR "${CMAKE_INSTALL_PREFIX}/${KDE_INSTALL_ICONDIR}/hicolor")
+	if(IS_ABSOLUTE "${KDE_INSTALL_ICONDIR}")
+		set(PROJ_ICON_DIR "${KDE_INSTALL_ICONDIR}/hicolor")
+	endif()
+	install(CODE "
+		if(NOT \"\$ENV{DESTDIR}\" STREQUAL \"\")
+			message(STATUS \"DESTDIR is set; skipping desktop launcher and cache refresh.\")
+		else()
+		set(SOURCE_DIR \"${PROJ_SOURCE_DIR}\")
+		set(USER_HOME \"\$ENV{HOME}\")
 		set(USER_NAME \"\")
-	endif()
-
-	if(EXISTS \"\${TARGET_DESKTOP_DIR}\")
-		message(STATUS \"Creating Desktop launcher in \${TARGET_DESKTOP_DIR}...\")
-		file(REMOVE
-			\"\${TARGET_DESKTOP_DIR}/kwin-saturation-gui.desktop\"
-			\"\${TARGET_DESKTOP_DIR}/KWin Saturation.desktop\"
-			\"\${TARGET_DESKTOP_DIR}/Digital Vibrance.desktop\"
-			\"\${TARGET_DESKTOP_DIR}/Digital Vibrance\"
-		)
-		file(COPY \"\${SOURCE_DIR}/kwin-saturation-gui.desktop\" DESTINATION \"\${TARGET_DESKTOP_DIR}\")
-		file(RENAME \"\${TARGET_DESKTOP_DIR}/kwin-saturation-gui.desktop\" \"\${TARGET_DESKTOP_DIR}/Digital Vibrance\")
-		execute_process(COMMAND chmod +x \"\${TARGET_DESKTOP_DIR}/Digital Vibrance\")
-		execute_process(COMMAND gio set \"\${TARGET_DESKTOP_DIR}/Digital Vibrance\" metadata::trusted true ERROR_QUIET OUTPUT_QUIET)
-		if(NOT \"\${USER_NAME}\" STREQUAL \"\" AND DEFINED ENV{SUDO_UID} AND DEFINED ENV{SUDO_GID})
-			execute_process(COMMAND chown \"\$ENV{SUDO_UID}:\$ENV{SUDO_GID}\" \"\${TARGET_DESKTOP_DIR}/Digital Vibrance\")
+		if(DEFINED ENV{SUDO_USER} AND NOT \"\$ENV{SUDO_USER}\" STREQUAL \"root\")
+			set(USER_NAME \"\$ENV{SUDO_USER}\")
+			# Look up the real home directory instead of assuming /home/<user>.
+			execute_process(COMMAND getent passwd \"\${USER_NAME}\"
+				OUTPUT_VARIABLE PASSWD_ENTRY OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+			if(\"\${PASSWD_ENTRY}\" MATCHES \"^[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:([^:]+):\")
+				set(USER_HOME \"\${CMAKE_MATCH_1}\")
+			else()
+				set(USER_HOME \"\")
+			endif()
 		endif()
-	endif()
+		set(TARGET_DESKTOP_DIR \"\${USER_HOME}/Desktop\")
 
-	if(NOT \"\${USER_NAME}\" STREQUAL \"\")
-		execute_process(COMMAND rm -rf \"/home/\${USER_NAME}/.cache/thumbnails\" \"/home/\${USER_NAME}/.cache/icon-cache.kcache\" ERROR_QUIET OUTPUT_QUIET)
-	endif()
+		if(NOT \"\${USER_HOME}\" STREQUAL \"\" AND EXISTS \"\${TARGET_DESKTOP_DIR}\")
+			message(STATUS \"Creating Desktop launcher in \${TARGET_DESKTOP_DIR}...\")
+			file(REMOVE
+				\"\${TARGET_DESKTOP_DIR}/kwin-saturation-gui.desktop\"
+				\"\${TARGET_DESKTOP_DIR}/KWin Saturation.desktop\"
+				\"\${TARGET_DESKTOP_DIR}/Digital Vibrance.desktop\"
+				\"\${TARGET_DESKTOP_DIR}/Digital Vibrance\"
+			)
+			file(COPY \"\${SOURCE_DIR}/kwin-saturation-gui.desktop\" DESTINATION \"\${TARGET_DESKTOP_DIR}\")
+			file(RENAME \"\${TARGET_DESKTOP_DIR}/kwin-saturation-gui.desktop\" \"\${TARGET_DESKTOP_DIR}/Digital Vibrance\")
+			execute_process(COMMAND chmod +x \"\${TARGET_DESKTOP_DIR}/Digital Vibrance\")
+			execute_process(COMMAND gio set \"\${TARGET_DESKTOP_DIR}/Digital Vibrance\" metadata::trusted true ERROR_QUIET OUTPUT_QUIET)
+			if(NOT \"\${USER_NAME}\" STREQUAL \"\" AND DEFINED ENV{SUDO_UID} AND DEFINED ENV{SUDO_GID})
+				execute_process(COMMAND chown \"\$ENV{SUDO_UID}:\$ENV{SUDO_GID}\" \"\${TARGET_DESKTOP_DIR}/Digital Vibrance\")
+			endif()
+		endif()
 
-	execute_process(COMMAND touch /usr/share/icons/hicolor ERROR_QUIET OUTPUT_QUIET)
-	execute_process(COMMAND gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor ERROR_QUIET OUTPUT_QUIET)
-	execute_process(COMMAND kbuildsycoca6 --noincremental ERROR_QUIET OUTPUT_QUIET)
-")
+		execute_process(COMMAND touch \"${PROJ_ICON_DIR}\" ERROR_QUIET OUTPUT_QUIET)
+		execute_process(COMMAND gtk-update-icon-cache -q -t -f \"${PROJ_ICON_DIR}\" ERROR_QUIET OUTPUT_QUIET)
+		execute_process(COMMAND kbuildsycoca6 --noincremental ERROR_QUIET OUTPUT_QUIET)
+		endif()
+	")
+endif()

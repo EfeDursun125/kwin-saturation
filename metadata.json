@@ -6,6 +6,7 @@
 			}
 		],
 		"Category": "Appearance",
+		"EnabledByDefault": true,
 		"Description": "System-wide saturation/vibrance boost for KWin",
 		"Description[tr]": "KWin için sistem genelinde doygunluk/canlılık artırma",
 		"Icon": "preferences-desktop-color",

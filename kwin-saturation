@@ -8,9 +8,16 @@
 # KWin to reconfigure without restarting the compositor.
 set -euo pipefail
 
+for tool in kreadconfig6 kwriteconfig6; do
+	if ! command -v "$tool" >/dev/null 2>&1; then
+		echo "$tool was not found. Install the KDE Frameworks 6 KConfig tools (kconfig on Arch, libkf6config-bin on Debian/Ubuntu, kf6-kconfig on Fedora)." >&2
+		exit 1
+	fi
+done
+
 VALUE="${1:-}"
 if [[ -z "$VALUE" ]]; then
-	CURRENT=$(kreadconfig6 --file kwinrc --group "Effect-saturationeffect" --key "Saturation" --default "1.0")
+	CURRENT=$(kreadconfig6 --file kwinrc --group "Effect-saturationeffect" --key "Saturation" --default "1.25")
 	echo "current saturation: $CURRENT"
 	echo "usage: kwin-saturation <value> (e.g. 1.25)" >&2
 	exit 1
@@ -33,9 +40,14 @@ if [[ -z "$QDBUS" ]]; then
 	exit 1
 fi
 
+PLUGIN_ENABLED=$(kreadconfig6 --file kwinrc --group "Plugins" --key "saturationeffectEnabled" --default "")
 kwriteconfig6 --file kwinrc --group "Effect-saturationeffect" --key "Enabled" "true"
 kwriteconfig6 --file kwinrc --group "Effect-saturationeffect" --key "Saturation" "$VALUE"
-kwriteconfig6 --file kwinrc --group "Plugins" --key "saturationeffectEnabled" "true"
-"$QDBUS" org.kde.KWin /KWin org.kde.KWin.reconfigure
+# Reloading all of KWin's configuration is only needed when the plugin was not
+# explicitly enabled yet; otherwise reconfiguring the effect alone is enough.
+if [[ "$PLUGIN_ENABLED" != "true" ]]; then
+	kwriteconfig6 --file kwinrc --group "Plugins" --key "saturationeffectEnabled" "true"
+	"$QDBUS" org.kde.KWin /KWin org.kde.KWin.reconfigure
+fi
 "$QDBUS" org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect saturationeffect
 echo "saturation set to $VALUE"

@@ -4,13 +4,14 @@ set -euo pipefail
 
 usage() {
     cat <<'EOF'
-Usage: ./autoinstall.sh [--dry-run | --help]
+Usage: ./autoinstall.sh [--update] [--dry-run] | --help
 
 Install dependencies, build, and install KWin Saturation under /usr.
 Supported: Arch/CachyOS, Debian/Ubuntu, and Fedora with KDE Plasma 6.
 Run as your normal user; sudo is used only for system changes.
 On Arch/CachyOS, the installer asks before a full system update (default: yes).
 
+  --update   Fast-forward the Git checkout from its upstream before building.
   --dry-run  Print commands without changing the system.
   --help     Show this help.
 EOF
@@ -19,13 +20,15 @@ EOF
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
 dry_run=false
-case "${1:-}" in
-    --help|-h) usage; exit 0 ;;
-    --dry-run) dry_run=true ;;
-    '') ;;
-    *) usage >&2; exit 1 ;;
-esac
-[[ $# -le 1 ]] || die 'Use --help to see supported options.'
+update_source=false
+for arg in "$@"; do
+    case "$arg" in
+        --help|-h) usage; exit 0 ;;
+        --dry-run) dry_run=true ;;
+        --update) update_source=true ;;
+        *) usage >&2; exit 1 ;;
+    esac
+done
 
 run() {
     printf '  '
@@ -73,9 +76,12 @@ fi
 
 build_dir="$source_dir/build-autoinstall"
 
-# Update from the configured upstream branch when Git and the remote are available.
+# With --update, update from the configured upstream branch when Git and the
+# remote are available. Without it, build exactly the source the user reviewed.
 # --ff-only prevents an automatic merge if the local branch has diverged.
-if command -v git >/dev/null 2>&1 && git -C "$source_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+if [[ "$update_source" == false ]]; then
+    printf 'Building the local source as is (use --update to pull upstream changes first).\n'
+elif command -v git >/dev/null 2>&1 && git -C "$source_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     if upstream=$(git -C "$source_dir" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null); then
         upstream_remote=${upstream%%/*}
         if git -C "$source_dir" ls-remote --exit-code "$upstream_remote" HEAD >/dev/null 2>&1; then
