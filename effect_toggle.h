@@ -5,12 +5,15 @@
 #pragma once
 
 #include <QCheckBox>
+#include <QCoreApplication>
 #include <QPainter>
 #include <algorithm>
 
 // Keep QCheckBox's keyboard and accessibility behavior while drawing a switch.
 class EffectToggle : public QCheckBox
 {
+	Q_DECLARE_TR_FUNCTIONS(EffectToggle)
+
 public:
 	explicit EffectToggle(QWidget *parent = nullptr) : QCheckBox(parent)
 	{

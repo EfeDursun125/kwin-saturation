@@ -18,16 +18,16 @@
 #include <QShortcut>
 #include <QSignalBlocker>
 #include <QSystemTrayIcon>
-#include <algorithm>
 #include <cmath>
-#include <new>
-#include <iostream>
 
 namespace
 {
 constexpr std::array<int, 6> presetValues{0, 20, 23, 28, 35, 40};
 const QString effectGroup = QStringLiteral("Effect-saturationeffect");
 const QString pluginKey = QStringLiteral("saturationeffectEnabled");
+// Slider drags change the value many times per second; batch disk syncs and
+// KWin reconfiguration so that only the latest value is applied.
+constexpr int applyDelayMs = 40;
 
 void reconfigureEffect(bool enabledChanged)
 {
@@ -48,25 +48,21 @@ void reconfigureEffect(bool enabledChanged)
 
 DigitalVibranceWindow::DigitalVibranceWindow(QWidget *parent)
 	: QWidget(parent)
-	, m_ui(new(std::nothrow) Ui::SaturationWindow)
+	, m_ui(std::make_unique<Ui::SaturationWindow>())
 	, m_config(KSharedConfig::openConfig(QStringLiteral("kwinrc")))
 {
-	if (!m_ui)
-	{
-		std::cerr << "Cannot create the saturation window: insufficient memory.\n";
-		QTimer::singleShot(0, qApp, &QApplication::quit);
-		return;
-	}
-
 	m_ui->setupUi(this);
+	m_applyTimer.setSingleShot(true);
+	m_applyTimer.setInterval(applyDelayMs);
+	connect(&m_applyTimer, &QTimer::timeout, this, &DigitalVibranceWindow::flushSettings);
 	setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 	setWindowIcon(QIcon(QStringLiteral(":/kwin-saturation.svg")));
 	connect(&m_theme, &ApplicationTheme::colorsChanged, this, &DigitalVibranceWindow::applyTheme);
 	applyTheme();
 
 	const KConfigGroup config(m_config, effectGroup);
-	const double savedSaturation = config.readEntry(QStringLiteral("Saturation"), 1.25);
-	m_currentSaturation = std::isfinite(savedSaturation) ? std::clamp(savedSaturation, 0.0, 2.5) : 1.25;
+	m_currentSaturation = SaturationLimits::sanitize(
+		config.readEntry(QStringLiteral("Saturation"), SaturationLimits::defaultValue));
 	m_isEffectEnabled = config.readEntry(QStringLiteral("Enabled"), true)
 		&& KConfigGroup(m_config, QStringLiteral("Plugins")).readEntry(pluginKey, true);
 	m_ui->vibranceSlider->setValue(static_cast<int>(std::round(m_currentSaturation * 20.0)));
@@ -96,14 +92,17 @@ DigitalVibranceWindow::DigitalVibranceWindow(QWidget *parent)
 	{
 		m_effectMonitor.refresh(true);
 	});
-	connect(&m_effectMonitor, &EffectStatusMonitor::statusChanged, this, &DigitalVibranceWindow::updateUIState);
+	connect(&m_effectMonitor, &EffectStatusMonitor::statusChanged, this, [this]()
+	{
+		persistPluginEnabled();
+		updateUIState();
+	});
+	connect(qApp, &QCoreApplication::aboutToQuit, this, &DigitalVibranceWindow::flushSettings);
 
-	auto *const quitShortcut = new(std::nothrow) QShortcut(QKeySequence::Quit, this);
-	if (quitShortcut)
-		connect(quitShortcut, &QShortcut::activated, qApp, &QApplication::quit);
-	auto *const closeShortcut = new(std::nothrow) QShortcut(QKeySequence(Qt::Key_Escape), this);
-	if (closeShortcut)
-		connect(closeShortcut, &QShortcut::activated, this, &QWidget::close);
+	auto *const quitShortcut = new QShortcut(QKeySequence::Quit, this);
+	connect(quitShortcut, &QShortcut::activated, qApp, &QApplication::quit);
+	auto *const closeShortcut = new QShortcut(QKeySequence(Qt::Key_Escape), this);
+	connect(closeShortcut, &QShortcut::activated, this, &QWidget::close);
 
 	setupTray();
 	m_effectMonitor.setEffectEnabled(m_isEffectEnabled);
@@ -113,7 +112,10 @@ DigitalVibranceWindow::DigitalVibranceWindow(QWidget *parent)
 		move(screen->availableGeometry().center() - rect().center());
 }
 
-DigitalVibranceWindow::~DigitalVibranceWindow() = default;
+DigitalVibranceWindow::~DigitalVibranceWindow()
+{
+	flushSettings();
+}
 
 void DigitalVibranceWindow::applyTheme()
 {
@@ -195,36 +197,25 @@ void DigitalVibranceWindow::setupTray()
 	if (!QSystemTrayIcon::isSystemTrayAvailable())
 		return;
 
-	m_trayIcon = new(std::nothrow) QSystemTrayIcon(windowIcon(), this);
-	if (!m_trayIcon)
-		return;
-
-	m_trayMenu = new(std::nothrow) QMenu(this);
-	if (!m_trayMenu)
-		return;
+	m_trayIcon = new QSystemTrayIcon(windowIcon(), this);
+	m_trayMenu = new QMenu(this);
 
 	m_trayMenu->setPalette(m_theme.colors());
 	auto *const menu = m_trayMenu;
 	menu->addAction(tr("Show Digital Vibrance"), this, &DigitalVibranceWindow::showWindow);
 	menu->addSeparator();
 	m_trayEnableAction = menu->addAction(tr("Enable effect"));
-	if (m_trayEnableAction)
-	{
-		m_trayEnableAction->setCheckable(true);
-		connect(m_trayEnableAction, &QAction::toggled, this, &DigitalVibranceWindow::setEffectEnabled);
-	}
+	m_trayEnableAction->setCheckable(true);
+	connect(m_trayEnableAction, &QAction::toggled, this, &DigitalVibranceWindow::setEffectEnabled);
 	m_trayPresetsMenu = menu->addMenu(tr("Presets"));
-	if (m_trayPresetsMenu)
+	m_trayPresetsMenu->setPalette(m_theme.colors());
+	std::size_t index = 0;
+	for (; index < m_presets.size(); ++index)
 	{
-		m_trayPresetsMenu->setPalette(m_theme.colors());
-		std::size_t index = 0;
-		for (; index < m_presets.size(); ++index)
+		m_trayPresetsMenu->addAction(m_presets[index]->text(), this, [this, index]()
 		{
-			m_trayPresetsMenu->addAction(m_presets[index]->text(), this, [this, index]()
-			{
-				m_ui->vibranceSlider->setValue(presetValues[index]);
-			});
-		}
+			m_ui->vibranceSlider->setValue(presetValues[index]);
+		});
 	}
 	menu->addSeparator();
 	menu->addAction(tr("Quit"), qApp, &QApplication::quit);
@@ -264,15 +255,53 @@ void DigitalVibranceWindow::setEffectEnabled(bool enabled)
 
 void DigitalVibranceWindow::applySettings(bool enabledChanged)
 {
+	// Update the in-memory configuration right away so readers in this process
+	// see the new value; the disk sync and KWin notification are batched.
 	KConfigGroup config(m_config, effectGroup);
 	config.writeEntry(QStringLiteral("Saturation"), m_currentSaturation);
 	config.writeEntry(QStringLiteral("Enabled"), m_isEffectEnabled);
 	if (enabledChanged)
+	{
 		KConfigGroup(m_config, QStringLiteral("Plugins")).writeEntry(pluginKey, m_isEffectEnabled);
-	m_config->sync();
+		m_applyPending = true;
+		m_pendingEnabledChange = true;
+		// Loading or unloading the plugin must happen before the status monitor
+		// checks KWin again, so do not delay it.
+		flushSettings();
+		return;
+	}
+	m_applyPending = true;
+	m_applyTimer.start();
+}
 
+void DigitalVibranceWindow::flushSettings()
+{
+	m_applyTimer.stop();
+	if (!m_applyPending)
+		return;
+
+	m_applyPending = false;
+	m_config->sync();
+	const bool enabledChanged = m_pendingEnabledChange;
+	m_pendingEnabledChange = false;
 	if (m_isEffectEnabled || enabledChanged)
 		reconfigureEffect(enabledChanged);
+}
+
+void DigitalVibranceWindow::persistPluginEnabled()
+{
+	// KWin keeps the effect off by default. When the panel finds it loaded (it
+	// loads the effect itself on startup) and the user has not paused it, record
+	// that in kwinrc so KWin loads it again at the next login.
+	if (m_effectMonitor.state() != EffectStatusMonitor::State::Ready || !m_isEffectEnabled)
+		return;
+
+	KConfigGroup plugins(m_config, QStringLiteral("Plugins"));
+	if (plugins.readEntry(pluginKey, false))
+		return;
+
+	plugins.writeEntry(pluginKey, true);
+	m_config->sync();
 }
 
 void DigitalVibranceWindow::updateUIState()

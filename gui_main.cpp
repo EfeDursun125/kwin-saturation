@@ -7,7 +7,6 @@
 #include <QApplication>
 #include <QLocalServer>
 #include <QLocalSocket>
-#include <new>
 #include <iostream>
 #include <unistd.h>
 
@@ -35,10 +34,8 @@ int main(int argc, char *argv[])
 	if (showExistingInstance())
 		return 0;
 
-	auto *localServer = new(std::nothrow) QLocalServer(&app);
-	if (!localServer)
-		std::cerr << "Warning: Failed to allocate QLocalServer. Running without single-instance socket." << std::endl;
-	else if (!localServer->listen(serverName))
+	auto *localServer = new QLocalServer(&app);
+	if (!localServer->listen(serverName))
 	{
 		if (showExistingInstance())
 			return 0;

@@ -9,9 +9,6 @@
 #include <KConfigGroup>
 #include <KSharedConfig>
 
-#include <algorithm>
-#include <cmath>
-
 namespace KWin
 {
 
@@ -37,11 +34,11 @@ void SaturationEffect::reloadConfig()
 {
 	auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
 	config->reparseConfiguration();
-	KConfigGroup cfg(config, "Effect-saturationeffect");
-	const bool enabled = cfg.readEntry("Enabled", true);
-	double saturation = cfg.readEntry("Saturation", 1.25);
+	const KConfigGroup cfg(config, QStringLiteral("Effect-saturationeffect"));
+	const bool enabled = cfg.readEntry(QStringLiteral("Enabled"), true);
 	// kwinrc can be edited by hand; keep the value within the range the GUI and CLI accept.
-	saturation = std::isfinite(saturation) ? std::clamp(saturation, 0.0, 2.5) : 1.25;
+	const double saturation = SaturationLimits::sanitize(
+		cfg.readEntry(QStringLiteral("Saturation"), SaturationLimits::defaultValue));
 	m_saturation = enabled ? static_cast<float>(saturation) : 1.0f;
 	effects->addRepaintFull();
 }
@@ -51,12 +48,17 @@ bool SaturationEffect::isActive() const
 	return !qFuzzyCompare(m_saturation, 1.0f);
 }
 
-bool SaturationEffect::drawWindow(const RenderTarget &renderTarget,
-								  const RenderViewport &viewport,
-								  EffectWindow *w,
-								  int mask,
-								  const Region &region,
-								  WindowPaintData &data)
+#if KWIN_SATURATION_DRAWWINDOW_RETURNS_BOOL
+bool
+#else
+void
+#endif
+SaturationEffect::drawWindow(const RenderTarget &renderTarget,
+							 const RenderViewport &viewport,
+							 EffectWindow *w,
+							 int mask,
+							 const KWIN_SATURATION_REGION_TYPE &region,
+							 WindowPaintData &data)
 {
 	data.multiplySaturation(m_saturation);
 	return effects->drawWindow(renderTarget, viewport, w, mask, region, data);

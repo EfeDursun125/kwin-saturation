@@ -268,7 +268,51 @@ private slots:
 		QTRY_COMPARE(restored.findChild<QLabel *>(QStringLiteral("statusBadge"))->text(), QStringLiteral("Connected"));
 	}
 
+	void loadedEffectIsEnabledForNextLogin()
+	{
+		// KWin keeps the effect off by default; once the panel sees it loaded,
+		// it must record that so KWin loads it again after the next login.
+		DigitalVibranceWindow window;
+		window.show();
+		auto *const slider = window.findChild<QSlider *>(QStringLiteral("vibranceSlider"));
+		QVERIFY(slider);
+		QTRY_VERIFY(slider->isEnabled());
+		QVERIFY(KConfigGroup(KSharedConfig::openConfig(QStringLiteral("kwinrc")),
+			QStringLiteral("Plugins")).readEntry(QStringLiteral("saturationeffectEnabled"), false));
+		QVERIFY(kwinrcOnDisk().contains("saturationeffectEnabled=true"));
+	}
+
+	void pausedEffectStaysPaused()
+	{
+		const KSharedConfig::Ptr config = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
+		KConfigGroup(config, QStringLiteral("Plugins")).writeEntry(QStringLiteral("saturationeffectEnabled"), false);
+		config->sync();
+		DigitalVibranceWindow window;
+		window.show();
+		QTRY_COMPARE(window.findChild<QLabel *>(QStringLiteral("statusBadge"))->text(), QStringLiteral("Paused"));
+		QVERIFY(!KConfigGroup(config, QStringLiteral("Plugins")).readEntry(QStringLiteral("saturationeffectEnabled"), true));
+	}
+
+	void sliderChangesReachDisk()
+	{
+		DigitalVibranceWindow window;
+		window.show();
+		auto *const slider = window.findChild<QSlider *>(QStringLiteral("vibranceSlider"));
+		QVERIFY(slider);
+		QTRY_VERIFY(slider->isEnabled());
+		int value = 21;
+		for (; value <= 30; ++value)
+			slider->setValue(value);
+		QTRY_VERIFY(kwinrcOnDisk().contains("Saturation=1.5"));
+	}
+
 private:
+	QByteArray kwinrcOnDisk() const
+	{
+		QFile file(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kwinrc"));
+		return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+	}
+
 	QString themeFile() const
 	{
 		return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kdeglobals");

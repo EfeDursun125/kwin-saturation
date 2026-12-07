@@ -9,7 +9,6 @@
 #include <QDBusMessage>
 #include <QDBusPendingReply>
 #include <QVariantMap>
-#include <new>
 
 namespace
 {
@@ -83,13 +82,8 @@ void EffectStatusMonitor::requestEffect(const QString &method, Query query)
 void EffectStatusMonitor::request(QDBusMessage message, Query query)
 {
 	message.setAutoStartService(false);
-	m_pending = new(std::nothrow) QDBusPendingCallWatcher(
+	m_pending = new QDBusPendingCallWatcher(
 		QDBusConnection::sessionBus().asyncCall(message, requestTimeoutMs), this);
-	if (!m_pending)
-	{
-		finish(State::Unavailable);
-		return;
-	}
 
 	connect(m_pending, &QDBusPendingCallWatcher::finished, this,
 		[this, query](QDBusPendingCallWatcher *watcher)

@@ -4,25 +4,28 @@
 # Usage: kwin-saturation <value>   (e.g. 1.25)
 #   value 1.0 = neutral, >1 = more vibrant, <1 = desaturated
 #
-# Writes the value into kwinrc, enables the plugin if necessary, and asks
-# KWin to reconfigure without restarting the compositor.
+# Writes the value into kwinrc, enables the plugin for future logins, loads it
+# into the running KWin if needed, and applies the value without restarting
+# the compositor.
 set -euo pipefail
 
 for tool in kreadconfig6 kwriteconfig6; do
 	if ! command -v "$tool" >/dev/null 2>&1; then
-		echo "$tool was not found. Install the KDE Frameworks 6 KConfig tools (kconfig on Arch, libkf6config-bin on Debian/Ubuntu, kf6-kconfig on Fedora)." >&2
+		echo "$tool was not found. Install the KDE Frameworks 6 KConfig command-line tools for your distribution." >&2
 		exit 1
 	fi
 done
 
 VALUE="${1:-}"
 if [[ -z "$VALUE" ]]; then
+	# The default matches SaturationLimits::defaultValue in saturation_limits.h.
 	CURRENT=$(kreadconfig6 --file kwinrc --group "Effect-saturationeffect" --key "Saturation" --default "1.25")
 	echo "current saturation: $CURRENT"
 	echo "usage: kwin-saturation <value> (e.g. 1.25)" >&2
 	exit 1
 fi
 
+# The 0.0-2.5 range matches saturation_limits.h.
 if [[ $# -ne 1 || ! "$VALUE" =~ ^[0-9]+([.][0-9]+)?$ ]] || ! LC_ALL=C awk -v value="$VALUE" 'BEGIN {exit !(value >= 0 && value <= 2.5)}'; then
 	echo "Error: saturation must be a number between 0.0 and 2.5." >&2
 	exit 1
@@ -40,14 +43,20 @@ if [[ -z "$QDBUS" ]]; then
 	exit 1
 fi
 
-PLUGIN_ENABLED=$(kreadconfig6 --file kwinrc --group "Plugins" --key "saturationeffectEnabled" --default "")
 kwriteconfig6 --file kwinrc --group "Effect-saturationeffect" --key "Enabled" "true"
 kwriteconfig6 --file kwinrc --group "Effect-saturationeffect" --key "Saturation" "$VALUE"
-# Reloading all of KWin's configuration is only needed when the plugin was not
-# explicitly enabled yet; otherwise reconfiguring the effect alone is enough.
-if [[ "$PLUGIN_ENABLED" != "true" ]]; then
-	kwriteconfig6 --file kwinrc --group "Plugins" --key "saturationeffectEnabled" "true"
-	"$QDBUS" org.kde.KWin /KWin org.kde.KWin.reconfigure
+kwriteconfig6 --file kwinrc --group "Plugins" --key "saturationeffectEnabled" "true"
+# Load the effect into the running KWin if it is not loaded yet. This is
+# cheaper than reloading all of KWin's configuration. KWin's loadEffect returns
+# false for an effect that is already loaded, so check first.
+effect_loaded() {
+	[[ "$("$QDBUS" org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded saturationeffect)" == "true" ]]
+}
+if ! effect_loaded; then
+	"$QDBUS" org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect saturationeffect >/dev/null || true
+	if ! effect_loaded; then
+		echo "Warning: KWin could not load the effect. Check that it is installed and that OpenGL compositing is active." >&2
+	fi
 fi
 "$QDBUS" org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect saturationeffect
 echo "saturation set to $VALUE"

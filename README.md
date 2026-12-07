@@ -21,7 +21,8 @@ Wayland sessions. KWin Saturation combines a native KWin effect with
 
 ## Requirements
 
-- A distribution that provides KWin 6 development packages.
+- A distribution that provides KWin 6.0 or newer development packages. The
+  build adapts to the effect API changes in KWin 6.6 and 6.8.
 - A C++20 compiler, CMake 3.16 or newer, Qt 6, and KDE Frameworks 6 development packages.
 
 Plasma 5 is not supported. Distribution detection alone does not guarantee
@@ -119,8 +120,9 @@ sudo cmake --install build
 
 **Log out and log back in** so KWin can load the installed effect.
 
-Installing also creates a **Digital Vibrance** launcher on the installing
-user's desktop (if a `Desktop` folder exists) and refreshes icon caches. Pass
+Installing also creates a **Digital Vibrance** launcher on the desktop of the
+user who ran `sudo`, `doas` or `pkexec` (if a `Desktop` folder exists) and
+refreshes icon caches. The launcher is listed in `install_manifest.txt`. Pass
 `-DINSTALL_DESKTOP_SHORTCUT=OFF` to the first `cmake` command to skip this.
 It is always skipped when `DESTDIR` is set, as in distribution packaging.
 
@@ -153,8 +155,9 @@ kwin-saturation 0.75  # reduce saturation to 75%
 kwin-saturation 0.0   # grayscale
 ```
 
-The effect must be enabled in Desktop Effects. Settings are saved in `kwinrc`
-and apply immediately to the running effect.
+Settings are saved in `kwinrc` and apply immediately. The command also
+enables the effect for future logins and loads it into the running KWin if
+it is not loaded yet.
 
 ## How it works
 
@@ -170,7 +173,7 @@ Configuration is stored in `kwinrc`:
 | --- | --- | --- | --- |
 | `Effect-saturationeffect` | `Saturation` | `1.25` | Saturation multiplier; `1.0` is neutral |
 | `Effect-saturationeffect` | `Enabled` | `true` | Apply the configured saturation value |
-| `Plugins` | `saturationeffectEnabled` | Managed by KWin | Load or unload the effect |
+| `Plugins` | `saturationeffectEnabled` | `false` (KWin default) | Load the effect at login; set by Desktop Effects, the panel and the command |
 
 ## Troubleshooting
 
@@ -213,9 +216,9 @@ while IFS= read -r path; do
 done < build-autoinstall/install_manifest.txt
 ```
 
-For a manual build, use `build/install_manifest.txt` instead. If installation
-created a **Digital Vibrance** desktop shortcut, remove it separately; it is
-not included in the manifest. Log out and log back in after uninstalling.
+For a manual build, use `build/install_manifest.txt` instead. The manifest
+also lists the **Digital Vibrance** desktop shortcut when installation created
+one. Log out and log back in after uninstalling.
 Build dependencies and saved `kwinrc` preferences are kept.
 
 ## License

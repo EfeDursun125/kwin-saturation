@@ -4,12 +4,15 @@
  */
 #pragma once
 
+#include <QCoreApplication>
 #include <QPainter>
 #include <QWidget>
 #include <array>
 
 class ColorReference : public QWidget
 {
+	Q_DECLARE_TR_FUNCTIONS(ColorReference)
+
 public:
 	explicit ColorReference(QWidget *parent = nullptr) : QWidget(parent)
 	{

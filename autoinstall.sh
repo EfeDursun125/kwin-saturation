@@ -21,7 +21,9 @@ die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
 dry_run=false
 update_source=false
+forwarded_args=()
 for arg in "$@"; do
+    [[ "$arg" == --update ]] || forwarded_args+=("$arg")
     case "$arg" in
         --help|-h) usage; exit 0 ;;
         --dry-run) dry_run=true ;;
@@ -86,7 +88,14 @@ elif command -v git >/dev/null 2>&1 && git -C "$source_dir" rev-parse --is-insid
         upstream_remote=${upstream%%/*}
         if git -C "$source_dir" ls-remote --exit-code "$upstream_remote" HEAD >/dev/null 2>&1; then
             printf 'Checking for source updates...\n'
+            old_head=$(git -C "$source_dir" rev-parse HEAD)
             run git -C "$source_dir" pull --ff-only
+            # The pull may have replaced this installer. Restart it so the rest
+            # of the installation follows the updated script, not the old one.
+            if [[ "$(git -C "$source_dir" rev-parse HEAD)" != "$old_head" ]]; then
+                printf 'Source updated; restarting the installer from the new version.\n'
+                exec bash "$source_dir/autoinstall.sh" "${forwarded_args[@]}"
+            fi
         else
             printf 'Git remote is unavailable; continuing without updating the source.\n' >&2
         fi

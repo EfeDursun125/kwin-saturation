@@ -31,8 +31,10 @@ conflicts=('kwin-saturation-git')
 prepare() {
     cd "$srcdir/$pkgname"
 
-    # The upstream install script creates a desktop shortcut and updates host
-    # caches, even with DESTDIR set. Package only the declared install files.
+    # Newer sources make the desktop shortcut optional and skip it for DESTDIR
+    # installs (see build()). Older sources create it and update host caches
+    # even with DESTDIR set, so strip that step from them.
+    grep -q INSTALL_DESKTOP_SHORTCUT CMakeLists.txt && return 0
     local marker='# Copy launcher to User.s Desktop'
     grep -q "^$marker" CMakeLists.txt || return 1
     sed -i "/^$marker/,$ d" CMakeLists.txt
@@ -41,7 +43,8 @@ prepare() {
 build() {
     cmake -B build -S "$srcdir/$pkgname" \
         -DCMAKE_BUILD_TYPE=None \
-        -DCMAKE_INSTALL_PREFIX=/usr
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DINSTALL_DESKTOP_SHORTCUT=OFF
 
     cmake --build build
 }

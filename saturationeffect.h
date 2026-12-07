@@ -9,6 +9,8 @@
 #include <effect/effect.h>
 #include <effect/effecthandler.h>
 
+#include "saturation_limits.h"
+
 #include <memory>
 
 namespace KWin
@@ -25,12 +27,19 @@ public:
 	static bool supported();
 
 	void reconfigure(ReconfigureFlags flags) override;
-	bool drawWindow(const RenderTarget &renderTarget,
-					const RenderViewport &viewport,
-					EffectWindow *w,
-					int mask,
-					const Region &region,
-					WindowPaintData &data) override;
+	// The drawWindow() signature changed in KWin 6.6 (Region instead of
+	// QRegion) and 6.8 (bool return value); CMake selects the right one.
+#if KWIN_SATURATION_DRAWWINDOW_RETURNS_BOOL
+	bool
+#else
+	void
+#endif
+	drawWindow(const RenderTarget &renderTarget,
+			   const RenderViewport &viewport,
+			   EffectWindow *w,
+			   int mask,
+			   const KWIN_SATURATION_REGION_TYPE &region,
+			   WindowPaintData &data) override;
 	bool isActive() const override;
 
 	int requestedEffectChainPosition() const override
@@ -42,7 +51,7 @@ public:
 private:
 	void reloadConfig();
 
-	float m_saturation = 1.25f; // 1.0 = neutral, >1 = more vibrant, <1 = desaturated
+	float m_saturation = static_cast<float>(SaturationLimits::defaultValue); // 1.0 = neutral, >1 = more vibrant, <1 = desaturated
 };
 
 } // namespace KWin

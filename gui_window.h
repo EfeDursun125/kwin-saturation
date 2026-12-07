@@ -6,8 +6,11 @@
 
 #include "effect_status_monitor.h"
 #include "application_theme.h"
+#include "saturation_limits.h"
 
 #include <KSharedConfig>
+#include <QCoreApplication>
+#include <QTimer>
 #include <QWidget>
 #include <array>
 #include <memory>
@@ -24,6 +27,8 @@ class SaturationWindow;
 
 class DigitalVibranceWindow : public QWidget
 {
+	Q_DECLARE_TR_FUNCTIONS(DigitalVibranceWindow)
+
 public:
 	explicit DigitalVibranceWindow(QWidget *parent = nullptr);
 	~DigitalVibranceWindow() override;
@@ -38,6 +43,8 @@ private:
 	void setSaturation(int value);
 	void setEffectEnabled(bool enabled);
 	void applySettings(bool enabledChanged);
+	void flushSettings();
+	void persistPluginEnabled();
 	void updateUIState();
 
 	std::unique_ptr<Ui::SaturationWindow> m_ui;
@@ -49,6 +56,9 @@ private:
 	QMenu *m_trayMenu = nullptr;
 	QMenu *m_trayPresetsMenu = nullptr;
 	std::array<QPushButton *, 6> m_presets{};
-	double m_currentSaturation = 1.25;
+	QTimer m_applyTimer;
+	double m_currentSaturation = SaturationLimits::defaultValue;
 	bool m_isEffectEnabled = true;
+	bool m_applyPending = false;
+	bool m_pendingEnabledChange = false;
 };
