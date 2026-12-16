@@ -117,7 +117,12 @@ install(FILES kwin-saturation.svg
 
 # Copy launcher to User's Desktop as "Digital Vibrance" (without .desktop) upon installation
 set(PROJ_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+# Skipped for staged (DESTDIR) installs such as distribution packages: these
+# steps change the installing user's home and the live system, not the stage.
 install(CODE "
+	if(NOT \"\$ENV{DESTDIR}\" STREQUAL \"\")
+		return()
+	endif()
 	set(SOURCE_DIR \"${PROJ_SOURCE_DIR}\")
 	if(DEFINED ENV{SUDO_USER} AND NOT \"\$ENV{SUDO_USER}\" STREQUAL \"root\")
 		set(TARGET_DESKTOP_DIR \"/home/\$ENV{SUDO_USER}/Desktop\")
