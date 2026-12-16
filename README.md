@@ -50,7 +50,8 @@ chmod +x autoinstall.sh
 
 The installer requests `sudo` access for dependencies and system installation.
 Package managers show their normal confirmation prompts. On Arch/CachyOS, it
-also performs a full system upgrade to avoid partial upgrades.
+asks whether to run a full system upgrade first to avoid partial upgrades
+(default: yes).
 
 **After installation, log out of KDE Plasma and log back in.** Then open
 **Digital Vibrance** from the application menu or run `kwin-saturation-gui`.
