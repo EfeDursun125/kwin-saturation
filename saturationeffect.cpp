@@ -9,6 +9,9 @@
 #include <KConfigGroup>
 #include <KSharedConfig>
 
+#include <algorithm>
+#include <cmath>
+
 namespace KWin
 {
 
@@ -36,7 +39,10 @@ void SaturationEffect::reloadConfig()
 	config->reparseConfiguration();
 	KConfigGroup cfg(config, "Effect-saturationeffect");
 	const bool enabled = cfg.readEntry("Enabled", true);
-	m_saturation = enabled ? static_cast<float>(cfg.readEntry("Saturation", 1.25)) : 1.0f;
+	const double saturation = cfg.readEntry("Saturation", 1.25);
+	// Same range as the GUI and CLI; ignore hand-edited garbage such as nan or -1.
+	m_saturation = !enabled ? 1.0f
+		: std::isfinite(saturation) ? static_cast<float>(std::clamp(saturation, 0.0, 2.5)) : 1.25f;
 	effects->addRepaintFull();
 }
 
