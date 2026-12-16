@@ -10,6 +10,7 @@
 #include <effect/effecthandler.h>
 
 #include <memory>
+#include <utility>
 
 namespace KWin
 {
@@ -18,6 +19,12 @@ class SaturationEffect : public Effect
 {
 	Q_OBJECT
 
+	// KWin 6.6 returns void from drawWindow(), later versions return bool.
+	using DrawWindowResult = decltype(std::declval<Effect &>().drawWindow(
+		std::declval<const RenderTarget &>(), std::declval<const RenderViewport &>(),
+		std::declval<EffectWindow *>(), int(), std::declval<const Region &>(),
+		std::declval<WindowPaintData &>()));
+
 public:
 	SaturationEffect();
 	~SaturationEffect() override;
@@ -25,7 +32,7 @@ public:
 	static bool supported();
 
 	void reconfigure(ReconfigureFlags flags) override;
-	bool drawWindow(const RenderTarget &renderTarget,
+	DrawWindowResult drawWindow(const RenderTarget &renderTarget,
 					const RenderViewport &viewport,
 					EffectWindow *w,
 					int mask,

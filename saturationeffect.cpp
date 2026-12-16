@@ -45,12 +45,12 @@ bool SaturationEffect::isActive() const
 	return !qFuzzyCompare(m_saturation, 1.0f);
 }
 
-bool SaturationEffect::drawWindow(const RenderTarget &renderTarget,
-								  const RenderViewport &viewport,
-								  EffectWindow *w,
-								  int mask,
-								  const Region &region,
-								  WindowPaintData &data)
+SaturationEffect::DrawWindowResult SaturationEffect::drawWindow(const RenderTarget &renderTarget,
+															  const RenderViewport &viewport,
+															  EffectWindow *w,
+															  int mask,
+															  const Region &region,
+															  WindowPaintData &data)
 {
 	data.multiplySaturation(m_saturation);
 	return effects->drawWindow(renderTarget, viewport, w, mask, region, data);
