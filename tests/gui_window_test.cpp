@@ -108,6 +108,25 @@ private slots:
 		savePreview(window, QStringLiteral("ready.png"));
 	}
 
+	void pluginIsOffUntilEnabledInKwinrc()
+	{
+		// KWin leaves an effect without EnabledByDefault unloaded until
+		// Plugins/saturationeffectEnabled is written.
+		m_effects.loaded = false;
+		DigitalVibranceWindow window;
+		window.show();
+		auto *const badge = window.findChild<QLabel *>(QStringLiteral("statusBadge"));
+		auto *const enabled = window.findChild<QCheckBox *>(QStringLiteral("enableCheckBox"));
+		QVERIFY(badge && enabled);
+		QTRY_COMPARE(badge->text(), QStringLiteral("Paused"));
+		QVERIFY(!enabled->isChecked());
+		QVERIFY(!m_effects.loaded);
+		enabled->setChecked(true);
+		QTRY_COMPARE(badge->text(), QStringLiteral("Connected"));
+		QVERIFY(KConfigGroup(KSharedConfig::openConfig(QStringLiteral("kwinrc")),
+			QStringLiteral("Plugins")).readEntry(QStringLiteral("saturationeffectEnabled"), false));
+	}
+
 	void presetsAndKeyboard()
 	{
 		DigitalVibranceWindow window;

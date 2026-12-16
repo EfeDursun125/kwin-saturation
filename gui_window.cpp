@@ -68,7 +68,7 @@ DigitalVibranceWindow::DigitalVibranceWindow(QWidget *parent)
 	const double savedSaturation = config.readEntry(QStringLiteral("Saturation"), 1.25);
 	m_currentSaturation = std::isfinite(savedSaturation) ? std::clamp(savedSaturation, 0.0, 2.5) : 1.25;
 	m_isEffectEnabled = config.readEntry(QStringLiteral("Enabled"), true)
-		&& KConfigGroup(m_config, QStringLiteral("Plugins")).readEntry(pluginKey, true);
+		&& KConfigGroup(m_config, QStringLiteral("Plugins")).readEntry(pluginKey, false);
 	m_ui->vibranceSlider->setValue(static_cast<int>(std::round(m_currentSaturation * 20.0)));
 	m_presets = {m_ui->grayscalePreset, m_ui->originalPreset, m_ui->cinemaPreset,
 		m_ui->boostPreset, m_ui->vividPreset, m_ui->strongPreset};
