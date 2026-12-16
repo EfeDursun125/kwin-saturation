@@ -43,10 +43,14 @@ int main(int argc, char *argv[])
 		if (showExistingInstance())
 			return 0;
 
-		// A live instance may own this socket, so do not remove it.
-		std::cerr << "Warning: Single-instance socket unavailable. Running without it." << std::endl;
-		localServer->deleteLater();
-		localServer = nullptr;
+		// A live instance would have accepted the connection, so the socket was
+		// left behind by one that was killed (for example at logout).
+		if (!QLocalServer::removeServer(serverName) || !localServer->listen(serverName))
+		{
+			std::cerr << "Warning: Single-instance socket unavailable. Running without it." << std::endl;
+			localServer->deleteLater();
+			localServer = nullptr;
+		}
 	}
 
 	DigitalVibranceWindow window;
