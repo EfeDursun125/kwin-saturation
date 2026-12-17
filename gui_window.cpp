@@ -291,6 +291,10 @@ void DigitalVibranceWindow::fitToContents()
 	const QFontMetricsF title(m_ui->titleLabel->font());
 	const QFontMetricsF footer(m_ui->footerLabel->font());
 	const int top = margin - qRound(title.ascent() - title.capHeight());
+	// The status badge sits on the title's baseline, not centred on the two-line header.
+	const QFontMetricsF badge(m_ui->statusBadge->font());
+	m_ui->headerLayout->setAlignment(m_ui->statusBadge, Qt::AlignTop);
+	m_ui->statusBadge->setContentsMargins(0, qRound(title.ascent() - badge.ascent()), 0, 0);
 	const int bottom = m_ui->controls->isHidden() ? margin : margin - qRound(footer.descent());
 	layout()->setContentsMargins(margin, top, margin, bottom);
 	layout()->activate();
