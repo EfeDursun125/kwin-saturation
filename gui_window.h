@@ -8,6 +8,7 @@
 #include "application_theme.h"
 
 #include <KSharedConfig>
+#include <QPointer>
 #include <QWidget>
 #include <array>
 #include <memory>
@@ -52,6 +53,7 @@ private:
 	QMenu *m_trayPresetsMenu = nullptr;
 	std::array<QPushButton *, 6> m_presets{};
 	PresetIndicator *m_presetIndicator = nullptr;
+	QPointer<QWidget> m_crossFade;
 	double m_currentSaturation = 1.25;
 	bool m_isEffectEnabled = true;
 };

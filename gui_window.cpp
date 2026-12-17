@@ -4,6 +4,7 @@
  */
 #include "gui_window.h"
 #include "preset_indicator.h"
+#include "motion.h"
 #include "ui_saturation_window.h"
 
 #include <KConfigGroup>
@@ -16,11 +17,15 @@
 #include <QFontMetricsF>
 #include <QIcon>
 #include <QMenu>
+#include <QPainter>
 #include <QPalette>
+#include <QPixmap>
+#include <QPointer>
 #include <QScreen>
 #include <QShortcut>
 #include <QSignalBlocker>
 #include <QSystemTrayIcon>
+#include <QVariantAnimation>
 #include <algorithm>
 #include <cmath>
 #include <new>
@@ -47,6 +52,47 @@ void reconfigureEffect(bool enabledChanged)
 	message.setAutoStartService(false);
 	QDBusConnection::sessionBus().send(message);
 }
+}
+
+namespace
+{
+// A picture of the window in its old colours that fades out over the new
+// ones, so a theme change blends instead of flashing.
+class CrossFade : public QWidget
+{
+public:
+	CrossFade(QWidget *window, int duration) : QWidget(window), m_snapshot(window->grab())
+	{
+		setAttribute(Qt::WA_TransparentForMouseEvents);
+		setGeometry(window->rect());
+		connect(&m_fade, &QVariantAnimation::valueChanged, this, [this](const QVariant &value)
+		{
+			m_opacity = value.toDouble();
+			update();
+		});
+		connect(&m_fade, &QVariantAnimation::finished, this, &QObject::deleteLater);
+		m_fade.setStartValue(1.0);
+		m_fade.setEndValue(0.0);
+		m_fade.setDuration(duration);
+		m_fade.setEasingCurve(Motion::standard());
+		raise();
+		show();
+		m_fade.start();
+	}
+
+protected:
+	void paintEvent(QPaintEvent *) override
+	{
+		QPainter painter(this);
+		painter.setOpacity(m_opacity);
+		painter.drawPixmap(0, 0, m_snapshot);
+	}
+
+private:
+	const QPixmap m_snapshot;
+	QVariantAnimation m_fade;
+	double m_opacity = 1.0;
+};
 }
 
 DigitalVibranceWindow::DigitalVibranceWindow(QWidget *parent)
@@ -126,6 +172,12 @@ DigitalVibranceWindow::~DigitalVibranceWindow() = default;
 
 void DigitalVibranceWindow::applyTheme()
 {
+	const int fadeDuration = qRound(250 * m_theme.animationFactor());
+	if (isVisible() && fadeDuration > 0)
+	{
+		delete m_crossFade;
+		m_crossFade = new CrossFade(this, fadeDuration);
+	}
 	// Button padding follows the font: half an em above and below, and the same
 	// visible gap at the sides as above the capitals (line box minus cap height).
 	const QFontMetricsF buttonFont(font());

@@ -191,7 +191,7 @@ private slots:
 		QTRY_COMPARE(window.palette().color(QPalette::Window), QColor(QStringLiteral("#fafafa")));
 		QCOMPARE(window.palette().color(QPalette::WindowText), QColor(QStringLiteral("#181818")));
 		QCOMPARE(toggle->palette().color(QPalette::HighlightedText), QColor(Qt::white));
-		QTest::qWait(20);
+		QTest::qWait(400); // let the theme cross-fade finish before the preview
 		savePreview(window, QStringLiteral("light-theme.png"));
 		QVERIFY(QFile::remove(themeFile()));
 		QTRY_COMPARE(window.palette().color(QPalette::Window), QColor(QStringLiteral("#1a1110")));
