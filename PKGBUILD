@@ -1,6 +1,6 @@
 pkgname=kwin-saturation
 pkgver=1.0.0
-pkgrel=3
+pkgrel=4
 pkgdesc="KWin saturation boost effect for KDE Plasma 6"
 arch=('x86_64')
 url="https://github.com/EfeDursun125/kwin-saturation"
@@ -23,20 +23,10 @@ makedepends=(
     'vulkan-headers'
 )
 
-_commit=c920a60233d7a4a80dd3f6dfe6d59441b6fdbcb7
+_commit=138e724b3b86c9b6cbf0e3789b7c04682bea4967
 source=("$pkgname::git+$url.git#commit=$_commit")
 sha256sums=('SKIP')
 conflicts=('kwin-saturation-git')
-
-prepare() {
-    cd "$srcdir/$pkgname"
-
-    # The upstream install script creates a desktop shortcut and updates host
-    # caches, even with DESTDIR set. Package only the declared install files.
-    local marker='# Copy launcher to User.s Desktop'
-    grep -q "^$marker" CMakeLists.txt || return 1
-    sed -i "/^$marker/,$ d" CMakeLists.txt
-}
 
 build() {
     cmake -B build -S "$srcdir/$pkgname" \
