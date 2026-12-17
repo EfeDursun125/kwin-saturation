@@ -25,13 +25,17 @@ protected:
 			0xffcb6e65, 0xffd5ae62, 0xffa9ba79, 0xff77b5a6,
 			0xff779dbb, 0xffa38db6, 0xffdedbd3
 		};
+		// Gaps sit only between segments, so the strip ends flush on both sides.
+		constexpr int gap = 3;
+		constexpr int count = static_cast<int>(colors.size());
+		const int fill = width() - gap * (count - 1);
 		QPainter painter(this);
 		int index = 0;
-		for (; index < static_cast<int>(colors.size()); ++index)
+		for (; index < count; ++index)
 		{
-			const int left = width() * index / static_cast<int>(colors.size());
-			const int right = width() * (index + 1) / static_cast<int>(colors.size());
-			painter.fillRect(QRect(left, 0, right - left - 3, height()), QColor::fromRgb(colors[index]));
+			const int left = fill * index / count + gap * index;
+			const int right = fill * (index + 1) / count + gap * index;
+			painter.fillRect(QRect(left, 0, right - left, height()), QColor::fromRgb(colors[index]));
 		}
 	}
 };
