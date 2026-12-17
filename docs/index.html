@@ -338,6 +338,7 @@ cd kwin-saturation
         <details><summary>Does it support Wayland?</summary><p>Yes. KWin Saturation is a native KWin 6 effect and works with supported KDE Plasma 6 Wayland sessions.</p></details>
         <details><summary>Does it work on Plasma 5?</summary><p>No. KDE Plasma 6 and compatible KWin 6 development packages are required.</p></details>
         <details><summary>Does it add another shader pass?</summary><p>No. It uses KWin's existing compositing shader and updates the saturation value for each window during the paint pass. Performance varies with your GPU driver and workload.</p></details>
+        <details><summary>Which graphics cards are supported?</summary><p>Any GPU that KWin can run with OpenGL compositing, including AMD, Intel and NVIDIA cards. The effect has no vendor-specific code: it only sets the saturation value that KWin's own compositing shader applies. It doesn't run when KWin falls back to software (QPainter) compositing, for example without working 3D drivers.</p></details>
         <details><summary>What if it stops working after a KWin update?</summary><p>Rebuild and reinstall against the updated KWin development packages, then log out and back in. See the <a class="secondary-link" href="https://github.com/EfeDursun125/kwin-saturation#troubleshooting" target="_blank" rel="noopener noreferrer">troubleshooting guide ↗</a>.</p></details>
       </div>
     </section>
