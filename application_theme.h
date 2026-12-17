@@ -29,6 +29,11 @@ public:
 	{
 		return m_source;
 	}
+	// Plasma's animation speed setting; 0 means animations are off.
+	double animationFactor() const
+	{
+		return m_animationFactor;
+	}
 
 signals:
 	void colorsChanged();
@@ -46,4 +51,5 @@ private:
 	QTimer m_reloadTimer;
 	QPalette m_colors;
 	Source m_source = Source::Fallback;
+	double m_animationFactor = 1.0;
 };

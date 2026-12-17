@@ -150,6 +150,7 @@ void DigitalVibranceWindow::applyTheme()
 		"QWidget:focus { outline: none; }"
 		"QLabel:focus, QCheckBox:focus, QPushButton:focus, QSlider:focus, QMenu:focus { outline: none; }"
 	).arg(m_theme.colors().color(QPalette::PlaceholderText).name(), QString::number(buttonPadY), QString::number(buttonPadX));
+	m_ui->enableCheckBox->setAnimationFactor(m_theme.animationFactor());
 	struct ColorToken
 	{
 		const char *name;

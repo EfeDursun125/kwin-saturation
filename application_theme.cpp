@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <QStandardPaths>
 #include <QStyle>
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -207,9 +208,12 @@ void ApplicationTheme::reload()
 		source = Source::Qt;
 	}
 	finishPalette(next);
-	if (m_colors == next && m_source == source)
+	const double factor = m_config->group(QStringLiteral("KDE")).readEntry("AnimationDurationFactor", 1.0);
+	const double animationFactor = std::isfinite(factor) ? std::clamp(factor, 0.0, 4.0) : 1.0;
+	if (m_colors == next && m_source == source && m_animationFactor == animationFactor)
 		return;
 	m_colors = next;
 	m_source = source;
+	m_animationFactor = animationFactor;
 	emit colorsChanged();
 }
