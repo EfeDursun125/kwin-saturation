@@ -126,13 +126,21 @@ install(CODE "
 		return()
 	endif()
 	set(SOURCE_DIR \"${PROJ_SOURCE_DIR}\")
+	set(USER_HOME \"\$ENV{HOME}\")
+	set(USER_NAME \"\")
 	if(DEFINED ENV{SUDO_USER} AND NOT \"\$ENV{SUDO_USER}\" STREQUAL \"root\")
-		set(TARGET_DESKTOP_DIR \"/home/\$ENV{SUDO_USER}/Desktop\")
 		set(USER_NAME \"\$ENV{SUDO_USER}\")
-	else()
-		set(TARGET_DESKTOP_DIR \"\$ENV{HOME}/Desktop\")
-		set(USER_NAME \"\")
+		# Under sudo HOME is usually root's; take the invoking user's real home.
+		execute_process(COMMAND getent passwd \"\${USER_NAME}\" OUTPUT_VARIABLE PASSWD_ENTRY OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+		string(REPLACE \":\" \";\" PASSWD_FIELDS \"\${PASSWD_ENTRY}\")
+		list(LENGTH PASSWD_FIELDS PASSWD_FIELD_COUNT)
+		if(PASSWD_FIELD_COUNT GREATER 5)
+			list(GET PASSWD_FIELDS 5 USER_HOME)
+		else()
+			set(USER_HOME \"/home/\${USER_NAME}\")
+		endif()
 	endif()
+	set(TARGET_DESKTOP_DIR \"\${USER_HOME}/Desktop\")
 
 	if(EXISTS \"\${TARGET_DESKTOP_DIR}\")
 		message(STATUS \"Creating Desktop launcher in \${TARGET_DESKTOP_DIR}...\")
@@ -151,8 +159,16 @@ install(CODE "
 		endif()
 	endif()
 
+	# Drop only the launcher's own cached thumbnails so its new icon shows. They
+	# are named after the MD5 of the file's URI (freedesktop thumbnail spec);
+	# the rest of the user's thumbnails stay.
+	string(REPLACE \" \" \"%20\" LAUNCHER_URI \"file://\${TARGET_DESKTOP_DIR}/Digital Vibrance\")
+	string(MD5 LAUNCHER_HASH \"\${LAUNCHER_URI}\")
+	foreach(THUMBNAIL_SIZE normal large x-large xx-large)
+		file(REMOVE \"\${USER_HOME}/.cache/thumbnails/\${THUMBNAIL_SIZE}/\${LAUNCHER_HASH}.png\")
+	endforeach()
 	if(NOT \"\${USER_NAME}\" STREQUAL \"\")
-		execute_process(COMMAND rm -rf \"/home/\${USER_NAME}/.cache/thumbnails\" \"/home/\${USER_NAME}/.cache/icon-cache.kcache\" ERROR_QUIET OUTPUT_QUIET)
+		file(REMOVE \"\${USER_HOME}/.cache/icon-cache.kcache\")
 	endif()
 
 	execute_process(COMMAND touch /usr/share/icons/hicolor ERROR_QUIET OUTPUT_QUIET)
