@@ -11,6 +11,7 @@
 #include <QCloseEvent>
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QFontInfo>
 #include <QFontMetricsF>
 #include <QIcon>
 #include <QMenu>
@@ -119,6 +120,11 @@ DigitalVibranceWindow::~DigitalVibranceWindow() = default;
 
 void DigitalVibranceWindow::applyTheme()
 {
+	// Button padding follows the font: half an em above and below, and the same
+	// visible gap at the sides as above the capitals (line box minus cap height).
+	const QFontMetricsF buttonFont(font());
+	const int buttonPadY = qRound(QFontInfo(font()).pixelSize() * 0.5);
+	const int buttonPadX = buttonPadY + qRound((buttonFont.height() - buttonFont.capHeight()) / 2.0);
 	QString stylesheet = QStringLiteral(
 		"QWidget#SaturationWindow { background: palette(window); }"
 		"QLabel, QCheckBox { color: palette(window-text); }"
@@ -131,7 +137,7 @@ void DigitalVibranceWindow::applyTheme()
 		"QLabel#errorTitle { color: palette(window-text); font-size: 18px; font-weight: 600; }"
 		"QLabel#effectNotice { color: %1; }"
 		"QFrame#separator { color: palette(midlight); max-height: 1px; }"
-		"QPushButton { color: palette(button-text); background: palette(button); border: 1px solid palette(midlight); border-radius: 8px; padding: 9px 12px; }"
+		"QPushButton { color: palette(button-text); background: palette(button); border: 1px solid palette(midlight); border-radius: 8px; padding: %2px %3px; }"
 		"QPushButton:hover { border-color: palette(mid); }"
 		"QPushButton:checked { color: palette(bright-text); background: palette(alternate-base); border-color: palette(highlight); }"
 		"QPushButton:pressed { color: palette(highlighted-text); background: palette(highlight); }"
@@ -143,7 +149,7 @@ void DigitalVibranceWindow::applyTheme()
 		"QSlider::handle:horizontal:hover, QSlider::handle:horizontal:focus { background: palette(window-text); }"
 		"QWidget:focus { outline: none; }"
 		"QLabel:focus, QCheckBox:focus, QPushButton:focus, QSlider:focus, QMenu:focus { outline: none; }"
-	).arg(m_theme.colors().color(QPalette::PlaceholderText).name());
+	).arg(m_theme.colors().color(QPalette::PlaceholderText).name(), QString::number(buttonPadY), QString::number(buttonPadX));
 	struct ColorToken
 	{
 		const char *name;
