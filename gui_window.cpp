@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "gui_window.h"
+#include "preset_indicator.h"
 #include "ui_saturation_window.h"
 
 #include <KConfigGroup>
@@ -74,10 +75,15 @@ DigitalVibranceWindow::DigitalVibranceWindow(QWidget *parent)
 	m_ui->vibranceSlider->setValue(static_cast<int>(std::round(m_currentSaturation * 20.0)));
 	m_presets = {m_ui->grayscalePreset, m_ui->originalPreset, m_ui->cinemaPreset,
 		m_ui->boostPreset, m_ui->vividPreset, m_ui->strongPreset};
+	m_presetIndicator = new PresetIndicator(m_ui->grayscalePreset->parentWidget());
+	m_presetIndicator->setAnimationFactor(m_theme.animationFactor());
+	m_presetIndicator->setColor(m_theme.colors().color(QPalette::Highlight));
 
 	std::size_t index = 0;
 	for (; index < m_presets.size(); ++index)
 	{
+		// A click shouldn't leave a focus border that jumps ahead of the gliding ring.
+		m_presets[index]->setFocusPolicy(Qt::TabFocus);
 		connect(m_presets[index], &QPushButton::clicked, this, [this, index]()
 		{
 			m_ui->vibranceSlider->setValue(presetValues[index]);
@@ -139,7 +145,7 @@ void DigitalVibranceWindow::applyTheme()
 		"QFrame#separator { color: palette(midlight); max-height: 1px; }"
 		"QPushButton { color: palette(button-text); background: palette(button); border: 1px solid palette(midlight); border-radius: 8px; padding: %2px %3px; }"
 		"QPushButton:hover { border-color: palette(mid); }"
-		"QPushButton:checked { color: palette(bright-text); background: palette(alternate-base); border-color: palette(highlight); }"
+		"QPushButton:checked { color: palette(bright-text); background: palette(alternate-base); }"
 		"QPushButton:pressed { color: palette(highlighted-text); background: palette(highlight); }"
 		"QPushButton:focus { border-color: palette(highlight); }"
 		"QPushButton#decreaseButton, QPushButton#increaseButton { padding: 0; min-width: 30px; max-width: 30px; min-height: 30px; font-size: 18px; }"
@@ -151,6 +157,10 @@ void DigitalVibranceWindow::applyTheme()
 		"QLabel:focus, QCheckBox:focus, QPushButton:focus, QSlider:focus, QMenu:focus { outline: none; }"
 	).arg(m_theme.colors().color(QPalette::PlaceholderText).name(), QString::number(buttonPadY), QString::number(buttonPadX));
 	m_ui->enableCheckBox->setAnimationFactor(m_theme.animationFactor());
+	if (m_presetIndicator)
+	{
+		m_presetIndicator->setAnimationFactor(m_theme.animationFactor());
+	}
 	struct ColorToken
 	{
 		const char *name;
@@ -173,6 +183,8 @@ void DigitalVibranceWindow::applyTheme()
 	setStyleSheet(stylesheet);
 	setPalette(m_theme.colors());
 	m_ui->enableCheckBox->setPalette(m_theme.colors());
+	if (m_presetIndicator)
+		m_presetIndicator->setColor(m_theme.colors().color(QPalette::Highlight));
 	if (m_trayMenu)
 		m_trayMenu->setPalette(m_theme.colors());
 	if (m_trayPresetsMenu)
@@ -365,9 +377,16 @@ void DigitalVibranceWindow::updateUIState()
 		m_ui->descriptionLabel->setText(m_isEffectEnabled
 			? tr("%1 × original saturation").arg(m_currentSaturation, 0, 'f', 2)
 			: tr("Effect paused · original colors"));
+		QPushButton *selected = nullptr;
 		std::size_t index = 0;
 		for (; index < m_presets.size(); ++index)
-			m_presets[index]->setChecked(qFuzzyCompare(m_currentSaturation + 1.0, presetValues[index] / 20.0 + 1.0));
+		{
+			const bool checked = qFuzzyCompare(m_currentSaturation + 1.0, presetValues[index] / 20.0 + 1.0);
+			m_presets[index]->setChecked(checked);
+			if (checked)
+				selected = m_presets[index];
+		}
+		m_presetIndicator->moveTo(selected);
 	}
 	if (m_trayIcon)
 		m_trayIcon->setToolTip(tr("Digital Vibrance — %1").arg(m_ui->statusBadge->text()));

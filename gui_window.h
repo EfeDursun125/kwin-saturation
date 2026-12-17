@@ -16,6 +16,7 @@ class QAction;
 class QCloseEvent;
 class QMenu;
 class QPushButton;
+class PresetIndicator;
 class QSystemTrayIcon;
 namespace Ui
 {
@@ -50,6 +51,7 @@ private:
 	QMenu *m_trayMenu = nullptr;
 	QMenu *m_trayPresetsMenu = nullptr;
 	std::array<QPushButton *, 6> m_presets{};
+	PresetIndicator *m_presetIndicator = nullptr;
 	double m_currentSaturation = 1.25;
 	bool m_isEffectEnabled = true;
 };
