@@ -11,6 +11,7 @@
 #include <QCloseEvent>
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QFontMetricsF>
 #include <QIcon>
 #include <QMenu>
 #include <QPalette>
@@ -109,6 +110,7 @@ DigitalVibranceWindow::DigitalVibranceWindow(QWidget *parent)
 	m_effectMonitor.setEffectEnabled(m_isEffectEnabled);
 	updateUIState();
 	m_effectMonitor.refresh(true);
+	fitToContents();
 	if (const QScreen *const screen = QGuiApplication::primaryScreen())
 		move(screen->availableGeometry().center() - rect().center());
 }
@@ -275,17 +277,33 @@ void DigitalVibranceWindow::applySettings(bool enabledChanged)
 		reconfigureEffect(enabledChanged);
 }
 
+// The window is as tall as what it shows, with one 28 px margin on every side
+// measured to the ink: the title's cap top and the last line's baseline.
+void DigitalVibranceWindow::fitToContents()
+{
+	if (!m_ui)
+		return;
+
+	constexpr int margin = 28;
+	// Style sheet fonts apply on polish; measure every label with its real font.
+	for (QWidget *child : findChildren<QWidget *>())
+		child->ensurePolished();
+	const QFontMetricsF title(m_ui->titleLabel->font());
+	const QFontMetricsF footer(m_ui->footerLabel->font());
+	const int top = margin - qRound(title.ascent() - title.capHeight());
+	const int bottom = m_ui->controls->isHidden() ? margin : margin - qRound(footer.descent());
+	layout()->setContentsMargins(margin, top, margin, bottom);
+	layout()->activate();
+	setFixedHeight(hasHeightForWidth() ? heightForWidth(width()) : sizeHint().height());
+}
+
 void DigitalVibranceWindow::updateUIState()
 {
 	if (!m_ui)
 		return;
 
 	const bool available = m_effectMonitor.controlsAvailable();
-	if (m_ui->controls->isHidden() == available)
-	{
-		m_ui->controls->setVisible(available);
-		QTimer::singleShot(0, this, &QWidget::adjustSize);
-	}
+	m_ui->controls->setVisible(available);
 	m_ui->controls->setEnabled(available);
 	m_ui->statusPanel->setVisible(!available);
 	m_ui->retryEffectButton->setVisible(!available && m_effectMonitor.state() != EffectStatusMonitor::State::Checking);
@@ -342,4 +360,6 @@ void DigitalVibranceWindow::updateUIState()
 	}
 	if (m_trayIcon)
 		m_trayIcon->setToolTip(tr("Digital Vibrance — %1").arg(m_ui->statusBadge->text()));
+	// The visible panel and its texts set the height; refit once the layout has settled.
+	QTimer::singleShot(0, this, &DigitalVibranceWindow::fitToContents);
 }

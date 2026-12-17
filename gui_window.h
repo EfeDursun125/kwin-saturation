@@ -39,6 +39,7 @@ private:
 	void setEffectEnabled(bool enabled);
 	void applySettings(bool enabledChanged);
 	void updateUIState();
+	void fitToContents();
 
 	std::unique_ptr<Ui::SaturationWindow> m_ui;
 	const KSharedConfig::Ptr m_config;
