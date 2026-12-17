@@ -13,17 +13,24 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://efedursun125.github.io/kwin-saturation/">
   <meta property="og:site_name" content="KWin Saturation">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://efedursun125.github.io/kwin-saturation/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="KWin Saturation icon next to the Digital Vibrance control panel set to 175%">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://efedursun125.github.io/kwin-saturation/og-image.png">
+  <meta name="twitter:image:alt" content="KWin Saturation icon next to the Digital Vibrance control panel set to 175%">
   <meta name="twitter:title" content="KWin Saturation | KDE Plasma 6">
   <meta name="twitter:description" content="Digital vibrance and saturation controls for KDE Plasma 6.">
   <link rel="icon" type="image/svg+xml" href="./kwin-saturation.svg">
   <title>KWin Saturation | Digital Vibrance for KDE Plasma 6</title>
   <script>
-    try {
-      if (localStorage.getItem('kwin-site-theme-v2') === 'white') {
-        document.documentElement.dataset.theme = 'white';
-      }
-    } catch {}
+    (function () {
+      let saved = null;
+      try { saved = localStorage.getItem('kwin-site-theme-v2'); } catch {}
+      const system = window.matchMedia('(prefers-color-scheme: light)').matches ? 'white' : 'dark';
+      document.documentElement.dataset.theme = saved === 'white' || saved === 'dark' ? saved : system;
+    })();
   </script>
   <script type="application/ld+json">
   {
@@ -119,8 +126,14 @@
     .readout { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
     .percent { font-size: 56px; line-height: 1.08; font-weight: 500; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
     .multiplier { color: var(--muted); font-size: 12px; margin-top: 6px; }
-    .enable-toggle { display: flex; align-items: center; gap: 9px; white-space: nowrap; color: var(--text); font-size: 12px; cursor: pointer; }
-    .enable-toggle input { accent-color: var(--accent); width: 17px; height: 17px; margin: 0; cursor: pointer; }
+    .enable-toggle { display: flex; align-items: center; gap: 12px; white-space: nowrap; color: var(--text); font-size: 12px; cursor: pointer; }
+    /* Sliding switch, matching the app's toggle: 4px thumb inset, concentric radius (12 - 4 = 8). */
+    .switch { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 44px; height: 24px; margin: 0; border-radius: 12px; background: var(--button); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; transition: background-color 150ms cubic-bezier(.2,0,0,1), box-shadow 150ms cubic-bezier(.2,0,0,1); }
+    .switch::before { content: ""; position: absolute; top: 4px; left: 4px; width: 16px; height: 16px; border-radius: 8px; background: var(--mid); transition: transform 250ms cubic-bezier(.2,0,0,1), width 100ms cubic-bezier(.2,0,0,1), background-color 150ms cubic-bezier(.2,0,0,1); }
+    .switch:checked { background: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    .switch:checked::before { background: var(--accent-text); transform: translateX(20px); }
+    .switch:active::before { width: 20px; }
+    .switch:checked:active::before { transform: translateX(16px); }
     .color-reference { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; width: 100%; height: 8px; margin: 24px 0 26px; }
     .color-reference span:nth-child(1) { background: #d99b64; }
     .color-reference span:nth-child(2) { background: #d8b56e; }
@@ -137,9 +150,11 @@
     .range::-moz-range-thumb { width: 14px; height: 14px; border: 1px solid var(--window); border-radius: 50%; background: var(--accent); }
     .scale { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin: 8px 43px 0; }
     .presets-label { font-size: 13px; font-weight: 600; margin: 26px 0 10px; }
-    .presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    .preset { min-width: 0; border: 1px solid var(--line); background: var(--button); color: var(--text); border-radius: 8px; padding: 9px 5px; font-size: 12px; }
-    .preset[aria-pressed="true"] { color: var(--bright-text); background: var(--alternate); border-color: var(--accent); }
+    .presets { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .preset { min-width: 0; border: 1px solid var(--line); background: var(--button); color: var(--text); border-radius: 8px; padding: 9px 5px; font-size: 12px; transition: background-color 150ms cubic-bezier(.2,0,0,1), color 150ms cubic-bezier(.2,0,0,1); }
+    .preset[aria-pressed="true"] { color: var(--bright-text); background: var(--alternate); }
+    /* One ring that glides between presets; script sets its edges and timing. */
+    .preset-indicator { position: absolute; border: 1px solid var(--accent); border-radius: 8px; pointer-events: none; opacity: 0; transition: opacity 150ms cubic-bezier(.2,0,0,1); }
     .app-footer { color: var(--muted); font-size: 12px; margin: 22px 0 0; }
     .preview-caption { font-size: 11px; line-height: 1.6; color: var(--mid); margin: 10px 2px 0; }
     .section { border-top: 1px solid var(--line); padding-block: 67px 72px; }
@@ -196,7 +211,10 @@
       pre { font-size: 10px; padding: 15px 12px; }
       .footer-inner { flex-direction: column; align-items: flex-start; }
     }
-    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .switch, .switch::before, .preset, .preset-indicator { transition: none !important; }
+    }
   </style>
 </head>
 <body>
@@ -226,7 +244,7 @@
       </a>
       <div class="nav-links"><a href="#features">Features</a><a href="#install">Install</a><a href="#faq">FAQ</a></div>
       <div class="nav-actions">
-        <div class="theme-picker"><label for="site-theme">Theme</label><select id="site-theme" aria-label="Website color theme"><option value="dark">Dark</option><option value="white">White</option></select></div>
+        <div class="theme-picker"><label for="site-theme">Theme</label><select id="site-theme" aria-label="Website color theme"><option value="system">System</option><option value="dark">Dark</option><option value="white">White</option></select></div>
         <a class="btn" href="https://github.com/EfeDursun125/kwin-saturation" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
       </div>
     </nav>
@@ -252,7 +270,7 @@
             <hr class="separator">
             <div class="readout">
               <div><div class="percent" id="percent">125%</div><div class="multiplier" id="multiplier">1.25 × original saturation</div></div>
-              <label class="enable-toggle"><input id="enabled" type="checkbox" checked>Enable effect</label>
+              <label class="enable-toggle">Enable effect<input class="switch" id="enabled" type="checkbox" role="switch" checked></label>
             </div>
             <div class="color-reference" id="color-reference" role="img" aria-label="Seven colors sampled from the KWin Saturation icon, reflecting the simulated saturation level"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
             <div class="slider-row">
@@ -269,6 +287,7 @@
               <button class="preset" type="button" data-value="140" aria-pressed="false">Boost · 140%</button>
               <button class="preset" type="button" data-value="175" aria-pressed="false">Vivid · 175%</button>
               <button class="preset" type="button" data-value="200" aria-pressed="false">Strong · 200%</button>
+              <span class="preset-indicator" id="preset-indicator" aria-hidden="true"></span>
             </div>
             <p class="app-footer">100% preserves the original colors.</p>
           </div>
@@ -329,15 +348,23 @@ cd kwin-saturation
   <script>
     const themeSelect = document.getElementById('site-theme');
     const root = document.documentElement;
-    themeSelect.value = root.dataset.theme === 'white' ? 'white' : 'dark';
+    const systemLight = window.matchMedia('(prefers-color-scheme: light)');
+    let savedTheme = null;
+    try { savedTheme = localStorage.getItem('kwin-site-theme-v2'); } catch {}
+    themeSelect.value = savedTheme === 'white' || savedTheme === 'dark' ? savedTheme : 'system';
     function setSiteTheme(value) {
+      if (value === 'system') value = systemLight.matches ? 'white' : 'dark';
       root.dataset.theme = value === 'white' ? 'white' : 'dark';
       document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).backgroundColor;
     }
     themeSelect.addEventListener('change', () => {
       setSiteTheme(themeSelect.value);
-      try { localStorage.setItem('kwin-site-theme-v2', themeSelect.value); } catch {}
+      try {
+        if (themeSelect.value === 'system') localStorage.removeItem('kwin-site-theme-v2');
+        else localStorage.setItem('kwin-site-theme-v2', themeSelect.value);
+      } catch {}
     });
+    systemLight.addEventListener('change', () => { if (themeSelect.value === 'system') setSiteTheme('system'); });
     setSiteTheme(themeSelect.value);
     const range = document.getElementById('saturation');
     const enabled = document.getElementById('enabled');
@@ -352,13 +379,41 @@ cd kwin-saturation
       range.style.setProperty('--fill', (value / 250 * 100) + '%');
       strip.style.filter = 'saturate(' + (enabled.checked ? value / 100 : 1) + ')';
       presets.forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.value) === value)));
+      moveIndicator(true);
     }
+    // The ring's leading edge moves in 150 ms and its trailing edge in 250 ms, so it stretches toward
+    // the new preset and settles there, like the app's preset highlight.
+    const indicator = document.getElementById('preset-indicator');
+    const presetGrid = indicator.parentElement;
+    const ease = 'cubic-bezier(.2,0,0,1)';
+    let shown = null;
+    function moveIndicator(animate) {
+      const target = presetGrid.querySelector('.preset[aria-pressed="true"]');
+      if (!target) { indicator.style.opacity = '0'; shown = null; return; }
+      const box = { left: target.offsetLeft, top: target.offsetTop, width: target.offsetWidth, height: target.offsetHeight };
+      if (!animate || !shown) {
+        indicator.style.transition = shown || !animate ? 'none' : 'opacity 150ms ' + ease;
+      } else {
+        const right = box.left > shown.left, down = box.top > shown.top;
+        const lead = '150ms ' + ease, trail = '250ms ' + ease;
+        indicator.style.transition = ['left ' + (right ? trail : lead), 'right ' + (right ? lead : trail),
+          'top ' + (down ? trail : lead), 'bottom ' + (down ? lead : trail), 'opacity 150ms ' + ease].join(', ');
+      }
+      indicator.style.left = box.left + 'px';
+      indicator.style.top = box.top + 'px';
+      indicator.style.right = (presetGrid.clientWidth - box.left - box.width) + 'px';
+      indicator.style.bottom = (presetGrid.clientHeight - box.top - box.height) + 'px';
+      indicator.style.opacity = '1';
+      shown = box;
+    }
+    new ResizeObserver(() => { if (shown) { shown = null; moveIndicator(false); } }).observe(presetGrid);
     range.addEventListener('input', updatePreview);
     enabled.addEventListener('change', updatePreview);
     document.getElementById('decrease').addEventListener('click', () => { range.stepDown(); updatePreview(); });
     document.getElementById('increase').addEventListener('click', () => { range.stepUp(); updatePreview(); });
     presets.forEach(button => button.addEventListener('click', () => { range.value = button.dataset.value; updatePreview(); }));
     updatePreview();
+    moveIndicator(false);
     document.querySelectorAll('[data-target]').forEach(button => {
       button.addEventListener('click', async () => {
         const source = document.getElementById(button.dataset.target);
