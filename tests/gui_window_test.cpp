@@ -8,6 +8,7 @@
 #include <KConfigGroup>
 #include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDBusConnection>
 #include <QDir>
 #include <QLabel>
@@ -167,6 +168,66 @@ private slots:
 		grayscale->click();
 		QCOMPARE(slider->value(), 0);
 		QVERIFY(grayscale->isChecked());
+	}
+
+	void independentDisplayLevels()
+	{
+		KConfigGroup config(KSharedConfig::openConfig(QStringLiteral("kwinrc")), "Effect-saturationeffect");
+		KConfigGroup outputs = config.group("Outputs");
+		config.writeEntry("Saturation", 1.4);
+		config.sync();
+
+		{
+			DigitalVibranceWindow window;
+			auto *selector = window.findChild<QComboBox *>("displaySelector");
+			auto *slider = window.findChild<QSlider *>("vibranceSlider");
+			auto *grayscale = window.findChild<QPushButton *>("grayscalePreset");
+			auto *enable = window.findChild<QCheckBox *>("enableCheckBox");
+			QVERIFY(selector && slider && grayscale && enable);
+			QTRY_VERIFY(slider->isEnabled());
+			QCOMPARE(selector->count(), 3);
+			QCOMPARE(slider->value(), 28);
+
+			selector->setCurrentText(QStringLiteral("DP-1"));
+			QCOMPARE(selector->currentText(), QStringLiteral("DP-1"));
+			QCOMPARE(slider->value(), 28);
+			QVERIFY(outputs.keyList().isEmpty());
+			grayscale->click();
+			QCOMPARE(outputs.readEntry("DP-1", -1.0), 0.0);
+
+			selector->setCurrentText(QStringLiteral("HDMI-A-1"));
+			QCOMPARE(slider->value(), 28);
+			slider->setValue(36);
+			enable->click();
+			QTRY_VERIFY(slider->isEnabled());
+			enable->click();
+			QCOMPARE(outputs.readEntry("HDMI-A-1", -1.0), 1.8);
+			QCOMPARE(config.readEntry("Saturation", -1.0), 1.4);
+		}
+
+		DigitalVibranceWindow restored;
+		auto *selector = restored.findChild<QComboBox *>("displaySelector");
+		auto *slider = restored.findChild<QSlider *>("vibranceSlider");
+		auto *reset = restored.findChild<QPushButton *>("useDefaultButton");
+		QVERIFY(selector && slider && reset);
+		QTRY_VERIFY(slider->isEnabled());
+		slider->setValue(20); // change the shared default
+		selector->setCurrentText(QStringLiteral("DP-1"));
+		QCOMPARE(slider->value(), 0);
+		reset->click();
+		QVERIFY(!outputs.hasKey("DP-1"));
+		QVERIFY(!reset->isEnabled());
+		QCOMPARE(slider->value(), 20);
+		selector->setCurrentText(QStringLiteral("HDMI-A-1"));
+		QCOMPARE(slider->value(), 36);
+
+		// The CLI notifies a running panel when it updates this connector.
+		KConfig otherClient(QStringLiteral("kwinrc"));
+		KConfigGroup(&otherClient, "Effect-saturationeffect").group("Outputs")
+			.writeEntry("HDMI-A-1", 1.25, KConfig::Notify);
+		otherClient.sync();
+		QTRY_COMPARE(slider->value(), 25);
+		QCOMPARE(selector->currentText(), QStringLiteral("HDMI-A-1"));
 	}
 
 	void themeFallbackAndLiveChanges()

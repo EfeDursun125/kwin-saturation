@@ -86,7 +86,7 @@ if(BUILD_TESTING)
 	target_include_directories(gui-window-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 	target_link_libraries(gui-window-test PRIVATE Qt6::Test Qt6::Widgets Qt6::DBus Qt6::Svg Qt6::Network KF6::ConfigCore)
 	add_test(NAME gui-window COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:gui-window-test>)
-	set_tests_properties(gui-window PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+	set_tests_properties(gui-window PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen:configfile=${CMAKE_CURRENT_SOURCE_DIR}/tests/displays.json")
 endif()
 
 # Install executable

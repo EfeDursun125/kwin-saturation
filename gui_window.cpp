@@ -5,6 +5,7 @@
 #include "gui_window.h"
 #include "preset_indicator.h"
 #include "motion.h"
+#include "saturation_settings.h"
 #include "ui_saturation_window.h"
 
 #include <KConfigGroup>
@@ -34,7 +35,6 @@
 namespace
 {
 constexpr std::array<int, 6> presetValues{0, 20, 23, 28, 35, 40};
-const QString effectGroup = QStringLiteral("Effect-saturationeffect");
 const QString pluginKey = QStringLiteral("saturationeffectEnabled");
 
 void reconfigureEffect(bool enabledChanged)
@@ -99,6 +99,7 @@ DigitalVibranceWindow::DigitalVibranceWindow(QWidget *parent)
 	: QWidget(parent)
 	, m_ui(new(std::nothrow) Ui::SaturationWindow)
 	, m_config(KSharedConfig::openConfig(QStringLiteral("kwinrc")))
+	, m_configWatcher(KConfigWatcher::create(m_config))
 {
 	if (!m_ui)
 	{
@@ -113,12 +114,6 @@ DigitalVibranceWindow::DigitalVibranceWindow(QWidget *parent)
 	connect(&m_theme, &ApplicationTheme::colorsChanged, this, &DigitalVibranceWindow::applyTheme);
 	applyTheme();
 
-	const KConfigGroup config(m_config, effectGroup);
-	const double savedSaturation = config.readEntry(QStringLiteral("Saturation"), 1.25);
-	m_currentSaturation = std::isfinite(savedSaturation) ? std::clamp(savedSaturation, 0.0, 2.5) : 1.25;
-	m_isEffectEnabled = config.readEntry(QStringLiteral("Enabled"), true)
-		&& KConfigGroup(m_config, QStringLiteral("Plugins")).readEntry(pluginKey, false);
-	m_ui->vibranceSlider->setValue(static_cast<int>(std::round(m_currentSaturation * 20.0)));
 	m_presets = {m_ui->grayscalePreset, m_ui->originalPreset, m_ui->cinemaPreset,
 		m_ui->boostPreset, m_ui->vividPreset, m_ui->strongPreset};
 	m_presetIndicator = new PresetIndicator(m_ui->grayscalePreset->parentWidget());
@@ -132,11 +127,20 @@ DigitalVibranceWindow::DigitalVibranceWindow(QWidget *parent)
 		m_presets[index]->setFocusPolicy(Qt::TabFocus);
 		connect(m_presets[index], &QPushButton::clicked, this, [this, index]()
 		{
-			m_ui->vibranceSlider->setValue(presetValues[index]);
-			updateUIState();
+			setSaturation(presetValues[index]);
 		});
 	}
 	connect(m_ui->vibranceSlider, &QSlider::valueChanged, this, &DigitalVibranceWindow::setSaturation);
+	connect(m_ui->displaySelector, &QComboBox::currentIndexChanged, this, &DigitalVibranceWindow::loadSelectedLevel);
+	connect(qApp, &QGuiApplication::screenAdded, this, &DigitalVibranceWindow::refreshDisplays);
+	connect(qApp, &QGuiApplication::screenRemoved, this, &DigitalVibranceWindow::refreshDisplays);
+	connect(m_configWatcher.data(), &KConfigWatcher::configChanged, this, &DigitalVibranceWindow::loadSelectedLevel);
+	connect(m_ui->useDefaultButton, &QPushButton::clicked, this, [this]()
+	{
+		const QString output = m_ui->displaySelector->currentData().toString();
+		KConfigGroup(m_config, SaturationSettings::group).group(SaturationSettings::outputs).deleteEntry(output);
+		applyLevelChange();
+	});
 	connect(m_ui->decreaseButton, &QPushButton::clicked, this, [this]()
 	{
 		m_ui->vibranceSlider->setValue(m_ui->vibranceSlider->value() - 1);
@@ -160,8 +164,7 @@ DigitalVibranceWindow::DigitalVibranceWindow(QWidget *parent)
 		connect(closeShortcut, &QShortcut::activated, this, &QWidget::close);
 
 	setupTray();
-	m_effectMonitor.setEffectEnabled(m_isEffectEnabled);
-	updateUIState();
+	refreshDisplays();
 	m_effectMonitor.refresh(true);
 	fitToContents();
 	if (const QScreen *const screen = QGuiApplication::primaryScreen())
@@ -295,7 +298,7 @@ void DigitalVibranceWindow::setupTray()
 		{
 			m_trayPresetsMenu->addAction(m_presets[index]->text(), this, [this, index]()
 			{
-				m_ui->vibranceSlider->setValue(presetValues[index]);
+				setSaturation(presetValues[index]);
 			});
 		}
 	}
@@ -314,14 +317,62 @@ void DigitalVibranceWindow::setupTray()
 	m_trayIcon->show();
 }
 
+void DigitalVibranceWindow::refreshDisplays()
+{
+	auto *const selector = m_ui->displaySelector;
+	const QString previous = selector->currentData().toString();
+	const QSignalBlocker blocker(selector);
+	selector->clear();
+	selector->addItem(tr("Shared default"), QString());
+	for (const QScreen *screen : QGuiApplication::screens())
+	{
+		const QString name = screen->name();
+		if (!name.isEmpty() && selector->findData(name) < 0)
+			selector->addItem(name, name);
+	}
+	selector->setCurrentIndex(std::max(0, selector->findData(previous)));
+	loadSelectedLevel();
+}
+
+void DigitalVibranceWindow::loadSelectedLevel()
+{
+	const KConfigGroup config(m_config, SaturationSettings::group);
+	const KConfigGroup outputs = config.group(SaturationSettings::outputs);
+	const QString output = m_ui->displaySelector->currentData().toString();
+	const double fallback = SaturationSettings::defaultLevel(config);
+	m_currentSaturation = output.isEmpty() ? fallback : SaturationSettings::readLevel(outputs, output, fallback);
+	const QSignalBlocker blocker(m_ui->vibranceSlider);
+	m_ui->vibranceSlider->setValue(qRound(m_currentSaturation * 20.0));
+	m_ui->useDefaultButton->setVisible(!output.isEmpty());
+	m_ui->useDefaultButton->setEnabled(!output.isEmpty() && outputs.hasKey(output));
+	if (m_trayPresetsMenu)
+		m_trayPresetsMenu->setTitle(tr("Presets — %1").arg(m_ui->displaySelector->currentText()));
+	m_isEffectEnabled = config.readEntry("Enabled", true)
+		&& KConfigGroup(m_config, QStringLiteral("Plugins")).readEntry(pluginKey, false);
+	m_effectMonitor.setEffectEnabled(m_isEffectEnabled);
+	updateUIState();
+}
+
 void DigitalVibranceWindow::setSaturation(int value)
 {
 	if (!m_effectMonitor.controlsAvailable())
 		return;
 
-	m_currentSaturation = value / 20.0;
-	updateUIState();
-	applySettings(false);
+	const QString output = m_ui->displaySelector->currentData().toString();
+	KConfigGroup config(m_config, SaturationSettings::group);
+	if (output.isEmpty())
+		config.writeEntry(SaturationSettings::saturation, value / 20.0);
+	else
+		config.group(SaturationSettings::outputs).writeEntry(output, value / 20.0);
+	applyLevelChange();
+}
+
+void DigitalVibranceWindow::applyLevelChange()
+{
+	m_config->sync();
+	loadSelectedLevel();
+	if (m_isEffectEnabled)
+		reconfigureEffect(false);
 }
 
 void DigitalVibranceWindow::setEffectEnabled(bool enabled)
@@ -330,22 +381,12 @@ void DigitalVibranceWindow::setEffectEnabled(bool enabled)
 		return;
 
 	m_isEffectEnabled = enabled;
-	applySettings(true);
+	KConfigGroup(m_config, SaturationSettings::group).writeEntry("Enabled", enabled);
+	KConfigGroup(m_config, QStringLiteral("Plugins")).writeEntry(pluginKey, enabled);
+	m_config->sync();
+	reconfigureEffect(true);
 	m_effectMonitor.setEffectEnabled(enabled);
 	updateUIState();
-}
-
-void DigitalVibranceWindow::applySettings(bool enabledChanged)
-{
-	KConfigGroup config(m_config, effectGroup);
-	config.writeEntry(QStringLiteral("Saturation"), m_currentSaturation);
-	config.writeEntry(QStringLiteral("Enabled"), m_isEffectEnabled);
-	if (enabledChanged)
-		KConfigGroup(m_config, QStringLiteral("Plugins")).writeEntry(pluginKey, m_isEffectEnabled);
-	m_config->sync();
-
-	if (m_isEffectEnabled || enabledChanged)
-		reconfigureEffect(enabledChanged);
 }
 
 // The window is as tall as what it shows, with one 28 px margin on every side
