@@ -88,6 +88,11 @@ if(BUILD_TESTING)
 	add_test(NAME gui-window COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:gui-window-test>)
 	set_tests_properties(gui-window PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen:configfile=${CMAKE_CURRENT_SOURCE_DIR}/tests/displays.json")
 	add_test(NAME cli-read COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_read_test.sh" "${CMAKE_CURRENT_SOURCE_DIR}/kwin-saturation")
+	add_executable(colorblindness-render-probe tests/colorblindness_render_probe.cpp)
+	target_link_libraries(colorblindness-render-probe PRIVATE Qt6::Widgets)
+	add_test(NAME colorblindness-render COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/colorblindness_render_test.sh"
+		$<TARGET_FILE:saturationeffect> $<TARGET_FILE:colorblindness-render-probe> "${CMAKE_CURRENT_SOURCE_DIR}/kwin-saturation")
+	set_tests_properties(colorblindness-render PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 90)
 endif()
 
 # Install executable

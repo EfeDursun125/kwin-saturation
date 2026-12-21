@@ -71,17 +71,18 @@ bool SaturationEffect::isActive() const
 SaturationEffect::PaintResult SaturationEffect::paintScreen(const RenderTarget &renderTarget,
 		const RenderViewport &viewport, int mask, const Region &region, LogicalOutput *screen)
 {
-	// drawWindow is called for each visible portion of a spanning window.
+	// Each output's paint pass gets its own saturation level.
 	const QScopedValueRollback<float> pass(m_paintLevel,
 		screen ? m_outputLevels.value(screen->name(), m_defaultLevel) : m_defaultLevel);
 	return effects->paintScreen(renderTarget, viewport, mask, region, screen);
 }
 
-SaturationEffect::PaintResult SaturationEffect::drawWindow(const RenderTarget &renderTarget,
+SaturationEffect::PaintResult SaturationEffect::paintWindow(const RenderTarget &renderTarget,
 		const RenderViewport &viewport, EffectWindow *w, int mask, const Region &region, WindowPaintData &data)
 {
+	// Keep the output-dependent adjustment out of other effects' cached window textures.
 	data.multiplySaturation(m_paintLevel);
-	return effects->drawWindow(renderTarget, viewport, w, mask, region, data);
+	return effects->paintWindow(renderTarget, viewport, w, mask, region, data);
 }
 
 } // namespace KWin
