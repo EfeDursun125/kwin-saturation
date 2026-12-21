@@ -131,8 +131,9 @@ Choose a connector under **Display** and adjust its slider or select a preset.
 **Shared default** controls displays without an override and starts at your
 existing desktop saturation. **Use shared default** clears the selected
 display's override. Settings follow the connector name (such as `DP-1`) across
-restarts and reconnects. Mirrored monitors that KWin presents as one logical
-display share its setting.
+restarts and reconnects. If the selected display disconnects, it stays selected
+and is marked disconnected until it reconnects or you choose another target.
+Mirrored monitors that KWin presents as one logical display share its setting.
 
 Tray presets apply to the target named in the presets menu. **Enable effect**
 pauses or resumes all displays together.

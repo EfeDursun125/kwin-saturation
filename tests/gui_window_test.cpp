@@ -230,7 +230,7 @@ private slots:
 		QCOMPARE(selector->currentText(), QStringLiteral("HDMI-A-1"));
 	}
 
-	void displayRemovedDuringSliderDrag()
+	void disconnectedDisplayKeepsAdjustmentTarget()
 	{
 		KConfigGroup config(KSharedConfig::openConfig(QStringLiteral("kwinrc")), "Effect-saturationeffect");
 		KConfigGroup outputs = config.group("Outputs");
@@ -239,15 +239,33 @@ private slots:
 		config.sync();
 
 		DigitalVibranceWindow window;
+		window.show();
 		auto *selector = window.findChild<QComboBox *>("displaySelector");
 		auto *slider = window.findChild<QSlider *>("vibranceSlider");
-		QVERIFY(selector && slider);
+		auto *increase = window.findChild<QPushButton *>("increaseButton");
+		QVERIFY(selector && slider && increase);
 		QTRY_VERIFY(slider->isEnabled());
 
 		// The selector still has the connector that the platform just removed.
 		selector->addItem(QStringLiteral("DP-removed"), QStringLiteral("DP-removed"));
 		selector->setCurrentText(QStringLiteral("DP-removed"));
 		QCOMPARE(slider->value(), 0);
+
+		QTest::mousePress(increase, Qt::LeftButton);
+		QVERIFY(increase->isDown());
+		emit qApp->screenRemoved(nullptr);
+		QTest::mouseRelease(increase, Qt::LeftButton);
+		QCOMPARE(config.readEntry("Saturation", -1.0), 1.0);
+		QCOMPARE(outputs.readEntry("DP-removed", -1.0), 0.05);
+
+		// Holding the slider track repeats page steps without setting sliderDown.
+		QVERIFY(!slider->isSliderDown());
+		slider->triggerAction(QAbstractSlider::SliderPageStepAdd);
+		emit qApp->screenRemoved(nullptr);
+		slider->triggerAction(QAbstractSlider::SliderPageStepAdd);
+		QCOMPARE(config.readEntry("Saturation", -1.0), 1.0);
+		QCOMPARE(outputs.readEntry("DP-removed", -1.0), 0.55);
+
 		slider->setSliderDown(true);
 		emit qApp->screenRemoved(nullptr);
 		slider->setSliderPosition(38);
@@ -255,8 +273,13 @@ private slots:
 
 		QCOMPARE(config.readEntry("Saturation", -1.0), 1.0);
 		QCOMPARE(outputs.readEntry("DP-removed", -1.0), 1.9);
-		QTRY_COMPARE(selector->currentData().toString(), QString());
-		QCOMPARE(selector->findData(QStringLiteral("DP-removed")), -1);
+		QCOMPARE(selector->currentData().toString(), QStringLiteral("DP-removed"));
+		QCOMPARE(selector->currentText(), QStringLiteral("DP-removed (disconnected)"));
+		QCOMPARE(slider->value(), 38);
+
+		QTest::keyClick(selector, Qt::Key_Home);
+		QCOMPARE(selector->currentData().toString(), QString());
+		QTRY_COMPARE(selector->findData(QStringLiteral("DP-removed")), -1);
 		QCOMPARE(slider->value(), 20);
 
 		slider->setValue(24);
