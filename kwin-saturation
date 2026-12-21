@@ -7,6 +7,38 @@ usage() {
 	echo "       kwin-saturation --output <connector> [<value>|default]"
 }
 
+read_level() {
+	local fallback=$1 raw
+	shift
+	raw=$(kreadconfig6 --include-globals "$@" --default "$fallback") || return
+	LC_ALL=C SATURATION_RAW="$raw" awk -v fallback="$fallback" 'BEGIN {
+		value = ENVIRON["SATURATION_RAW"]
+		# QString::toDouble also trims Unicode whitespace; match its UTF-8 bytes.
+		space = "([[:space:]]|\302[\205\240]|\341\232\200|\342\200[\200-\212\250\251\257]|\342\201\237|\343\200\200)"
+		sub("^" space "+", "", value)
+		sub(space "+$", "", value)
+		if (value !~ /^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$/) {
+			print fallback
+			exit
+		}
+
+		number = value + 0
+		significand = value
+		sub(/[eE].*$/, "", significand)
+		# Qt rejects overflow and nonzero values that underflow to zero.
+		max_double = 1.7976931348623157e308
+		if (number > max_double || number < -max_double ||
+		    (number == 0 && significand ~ /[1-9]/))
+			print fallback
+		else if (number < 0)
+			print 0
+		else if (number > 2.5)
+			print 2.5
+		else
+			print value
+	}'
+}
+
 group=(--file kwinrc --group Effect-saturationeffect)
 target=("${group[@]}" --key Saturation)
 output=''
@@ -24,9 +56,9 @@ elif [[ "${1:-}" == --output ]]; then
 fi
 
 if [[ $# -eq 0 ]]; then
-	fallback=$(kreadconfig6 "${group[@]}" --key Saturation --default 1.25)
+	fallback=$(read_level 1.25 "${group[@]}" --key Saturation)
 	if [[ -n "$output" ]]; then
-		kreadconfig6 "${target[@]}" --default "$fallback"
+		read_level "$fallback" "${target[@]}"
 		exit 0
 	fi
 	echo "current saturation: $fallback"
