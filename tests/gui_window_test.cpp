@@ -230,6 +230,40 @@ private slots:
 		QCOMPARE(selector->currentText(), QStringLiteral("HDMI-A-1"));
 	}
 
+	void displayRemovedDuringSliderDrag()
+	{
+		KConfigGroup config(KSharedConfig::openConfig(QStringLiteral("kwinrc")), "Effect-saturationeffect");
+		KConfigGroup outputs = config.group("Outputs");
+		config.writeEntry("Saturation", 1.0);
+		outputs.writeEntry("DP-removed", 0.0);
+		config.sync();
+
+		DigitalVibranceWindow window;
+		auto *selector = window.findChild<QComboBox *>("displaySelector");
+		auto *slider = window.findChild<QSlider *>("vibranceSlider");
+		QVERIFY(selector && slider);
+		QTRY_VERIFY(slider->isEnabled());
+
+		// The selector still has the connector that the platform just removed.
+		selector->addItem(QStringLiteral("DP-removed"), QStringLiteral("DP-removed"));
+		selector->setCurrentText(QStringLiteral("DP-removed"));
+		QCOMPARE(slider->value(), 0);
+		slider->setSliderDown(true);
+		emit qApp->screenRemoved(nullptr);
+		slider->setSliderPosition(38);
+		slider->setSliderDown(false);
+
+		QCOMPARE(config.readEntry("Saturation", -1.0), 1.0);
+		QCOMPARE(outputs.readEntry("DP-removed", -1.0), 1.9);
+		QTRY_COMPARE(selector->currentData().toString(), QString());
+		QCOMPARE(selector->findData(QStringLiteral("DP-removed")), -1);
+		QCOMPARE(slider->value(), 20);
+
+		slider->setValue(24);
+		QCOMPARE(config.readEntry("Saturation", -1.0), 1.2);
+		QCOMPARE(outputs.readEntry("DP-removed", -1.0), 1.9);
+	}
+
 	void themeFallbackAndLiveChanges()
 	{
 		DigitalVibranceWindow window;

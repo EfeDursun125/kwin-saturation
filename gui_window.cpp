@@ -131,6 +131,7 @@ DigitalVibranceWindow::DigitalVibranceWindow(QWidget *parent)
 		});
 	}
 	connect(m_ui->vibranceSlider, &QSlider::valueChanged, this, &DigitalVibranceWindow::setSaturation);
+	connect(m_ui->vibranceSlider, &QSlider::sliderReleased, this, &DigitalVibranceWindow::refreshDisplays, Qt::QueuedConnection);
 	connect(m_ui->displaySelector, &QComboBox::currentIndexChanged, this, &DigitalVibranceWindow::loadSelectedLevel);
 	connect(qApp, &QGuiApplication::screenAdded, this, &DigitalVibranceWindow::refreshDisplays);
 	connect(qApp, &QGuiApplication::screenRemoved, this, &DigitalVibranceWindow::refreshDisplays);
@@ -319,6 +320,10 @@ void DigitalVibranceWindow::setupTray()
 
 void DigitalVibranceWindow::refreshDisplays()
 {
+	// Keep the selected connector until the slider has finished committing its value.
+	if (m_ui->vibranceSlider->isSliderDown())
+		return;
+
 	auto *const selector = m_ui->displaySelector;
 	const QString previous = selector->currentData().toString();
 	const QSignalBlocker blocker(selector);
