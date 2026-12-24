@@ -108,6 +108,25 @@ private slots:
 		savePreview(window, QStringLiteral("ready.png"));
 	}
 
+	void staleCompositorSizeIsCorrected()
+	{
+		DigitalVibranceWindow window;
+		window.show();
+		auto *const slider = window.findChild<QSlider *>(QStringLiteral("vibranceSlider"));
+		QVERIFY(slider);
+		QTRY_VERIFY(slider->isVisible());
+		QTest::qWait(20);
+		const QSize fitted = window.size();
+		QCOMPARE(fitted.height(), window.minimumHeight());
+		// Resizing the native window bypasses the widget's limits, like a late
+		// Wayland configure that still carries the height of the checking panel.
+		QVERIFY(window.windowHandle());
+		window.windowHandle()->resize(fitted.width(), 203);
+		QTRY_COMPARE(window.size(), fitted);
+		QTest::qWait(20);
+		QCOMPARE(window.size(), fitted);
+	}
+
 	void pluginIsOffUntilEnabledInKwinrc()
 	{
 		// KWin leaves an effect without EnabledByDefault unloaded until
