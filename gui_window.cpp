@@ -21,6 +21,7 @@
 #include <QPalette>
 #include <QPixmap>
 #include <QPointer>
+#include <QResizeEvent>
 #include <QScreen>
 #include <QShortcut>
 #include <QSignalBlocker>
@@ -256,6 +257,18 @@ void DigitalVibranceWindow::closeEvent(QCloseEvent *event)
 	qApp->quit();
 }
 
+// On Wayland a configure sent before the window grew can arrive afterwards and
+// carry the old size. Qt applies it even to a fixed-size window, which would cut
+// off the controls, so take the fitted height back.
+void DigitalVibranceWindow::resizeEvent(QResizeEvent *event)
+{
+	QWidget::resizeEvent(event);
+	if (minimumHeight() == maximumHeight() && height() != minimumHeight())
+	{
+		QTimer::singleShot(0, this, &DigitalVibranceWindow::fitToContents);
+	}
+}
+
 void DigitalVibranceWindow::showWindow()
 {
 	showNormal();
@@ -369,7 +382,11 @@ void DigitalVibranceWindow::fitToContents()
 	const int bottom = m_ui->controls->isHidden() ? margin : margin - qRound(footer.descent());
 	layout()->setContentsMargins(margin, top, margin, bottom);
 	layout()->activate();
-	setFixedHeight(hasHeightForWidth() ? heightForWidth(width()) : sizeHint().height());
+	const int fittedHeight = hasHeightForWidth() ? heightForWidth(width()) : sizeHint().height();
+	setFixedHeight(fittedHeight);
+	// setFixedHeight() does nothing when the limits are unchanged, even if the
+	// compositor has resized the window past them.
+	resize(width(), fittedHeight);
 }
 
 void DigitalVibranceWindow::updateUIState()
