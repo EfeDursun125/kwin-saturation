@@ -9,7 +9,7 @@
 #include <effect/effect.h>
 #include <effect/effecthandler.h>
 
-#include <memory>
+#include <QHash>
 #include <utility>
 
 namespace KWin
@@ -19,8 +19,8 @@ class SaturationEffect : public Effect
 {
 	Q_OBJECT
 
-	// KWin 6.6 returns void from drawWindow(), later versions return bool.
-	using DrawWindowResult = decltype(std::declval<Effect &>().drawWindow(
+	// KWin 6.6 paint methods return void, later versions return bool.
+	using PaintResult = decltype(std::declval<Effect &>().paintWindow(
 		std::declval<const RenderTarget &>(), std::declval<const RenderViewport &>(),
 		std::declval<EffectWindow *>(), int(), std::declval<const Region &>(),
 		std::declval<WindowPaintData &>()));
@@ -32,7 +32,9 @@ public:
 	static bool supported();
 
 	void reconfigure(ReconfigureFlags flags) override;
-	DrawWindowResult drawWindow(const RenderTarget &renderTarget,
+	PaintResult paintScreen(const RenderTarget &renderTarget, const RenderViewport &viewport,
+					int mask, const Region &region, LogicalOutput *screen) override;
+	PaintResult paintWindow(const RenderTarget &renderTarget,
 					const RenderViewport &viewport,
 					EffectWindow *w,
 					int mask,
@@ -42,14 +44,18 @@ public:
 
 	int requestedEffectChainPosition() const override
 	{
-		// runs after the other effects so it acts as a final color-grade pass
+		// Apply saturation after other window paint adjustments.
 		return 99;
 	}
 
 private:
 	void reloadConfig();
+	void updateActiveOutputs();
 
-	float m_saturation = 1.25f; // 1.0 = neutral, >1 = more vibrant, <1 = desaturated
+	QHash<QString, float> m_outputLevels;
+	float m_defaultLevel = 1.25f;
+	float m_paintLevel = 1.25f;
+	bool m_active = false;
 };
 
 } // namespace KWin

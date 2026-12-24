@@ -5,18 +5,20 @@
 */
 
 #include "saturationeffect.h"
+#include "saturation_settings.h"
 
-#include <KConfigGroup>
+#include <core/output.h>
 #include <KSharedConfig>
-
+#include <QScopedValueRollback>
 #include <algorithm>
-#include <cmath>
 
 namespace KWin
 {
 
 SaturationEffect::SaturationEffect()
 {
+	connect(effects, &EffectsHandler::screenAdded, this, &SaturationEffect::updateActiveOutputs);
+	connect(effects, &EffectsHandler::screenRemoved, this, &SaturationEffect::updateActiveOutputs);
 	reloadConfig();
 }
 
@@ -37,29 +39,50 @@ void SaturationEffect::reloadConfig()
 {
 	auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
 	config->reparseConfiguration();
-	KConfigGroup cfg(config, "Effect-saturationeffect");
-	const bool enabled = cfg.readEntry("Enabled", true);
-	const double saturation = cfg.readEntry("Saturation", 1.25);
-	// Same range as the GUI and CLI; ignore hand-edited garbage such as nan or -1.
-	m_saturation = !enabled ? 1.0f
-		: std::isfinite(saturation) ? static_cast<float>(std::clamp(saturation, 0.0, 2.5)) : 1.25f;
+	const KConfigGroup cfg(config, SaturationSettings::group);
+	m_outputLevels.clear();
+	m_defaultLevel = 1.0f;
+	if (cfg.readEntry("Enabled", true))
+	{
+		m_defaultLevel = SaturationSettings::defaultLevel(cfg);
+		const KConfigGroup outputs = cfg.group(SaturationSettings::outputs);
+		for (const QString &name : outputs.keyList())
+			m_outputLevels.insert(name, SaturationSettings::readLevel(outputs, name, m_defaultLevel));
+	}
+	m_paintLevel = m_defaultLevel;
+	updateActiveOutputs();
+}
+
+void SaturationEffect::updateActiveOutputs()
+{
+	const auto screens = effects->screens();
+	m_active = std::any_of(screens.cbegin(), screens.cend(), [this](LogicalOutput *screen)
+	{
+		return !qFuzzyCompare(m_outputLevels.value(screen->name(), m_defaultLevel), 1.0f);
+	});
 	effects->addRepaintFull();
 }
 
 bool SaturationEffect::isActive() const
 {
-	return !qFuzzyCompare(m_saturation, 1.0f);
+	return m_active;
 }
 
-SaturationEffect::DrawWindowResult SaturationEffect::drawWindow(const RenderTarget &renderTarget,
-															  const RenderViewport &viewport,
-															  EffectWindow *w,
-															  int mask,
-															  const Region &region,
-															  WindowPaintData &data)
+SaturationEffect::PaintResult SaturationEffect::paintScreen(const RenderTarget &renderTarget,
+		const RenderViewport &viewport, int mask, const Region &region, LogicalOutput *screen)
 {
-	data.multiplySaturation(m_saturation);
-	return effects->drawWindow(renderTarget, viewport, w, mask, region, data);
+	// Each output's paint pass gets its own saturation level.
+	const QScopedValueRollback<float> pass(m_paintLevel,
+		screen ? m_outputLevels.value(screen->name(), m_defaultLevel) : m_defaultLevel);
+	return effects->paintScreen(renderTarget, viewport, mask, region, screen);
+}
+
+SaturationEffect::PaintResult SaturationEffect::paintWindow(const RenderTarget &renderTarget,
+		const RenderViewport &viewport, EffectWindow *w, int mask, const Region &region, WindowPaintData &data)
+{
+	// Keep the output-dependent adjustment out of other effects' cached window textures.
+	data.multiplySaturation(m_paintLevel);
+	return effects->paintWindow(renderTarget, viewport, w, mask, region, data);
 }
 
 } // namespace KWin

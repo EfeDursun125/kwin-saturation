@@ -7,7 +7,7 @@
       
 # KWin Saturation
 
-A KWin 6 native effect that applies a global saturation/vibrance boost...
+A native KWin 6 effect for adjusting vibrance per display.
     </td>
   </tr>
 </table>
@@ -127,8 +127,16 @@ Open **Digital Vibrance** from the application menu:
 kwin-saturation-gui
 ```
 
-Use the slider for live adjustments, select a preset, or toggle the effect.
-The system tray menu also provides quick presets and an enable/disable action.
+Choose a connector under **Display** and adjust its slider or select a preset.
+**Shared default** controls displays without an override and starts at your
+existing desktop saturation. **Use shared default** clears the selected
+display's override. Settings follow the connector name (such as `DP-1`) across
+restarts and reconnects. If the selected display disconnects, it stays selected
+and is marked disconnected until it reconnects or you choose another target.
+Mirrored monitors that KWin presents as one logical display share its setting.
+
+Tray presets apply to the target named in the presets menu. **Enable effect**
+pauses or resumes all displays together.
 The color strip provides a reference affected by the desktop effect. The chosen
 preset is highlighted, and pausing the effect preserves your selected value.
 Closing the window keeps the app in the tray when available; **Ctrl+Q** quits.
@@ -146,13 +154,24 @@ kwin-saturation 0.75  # reduce saturation to 75%
 kwin-saturation 0.0   # grayscale
 ```
 
-The effect must be enabled in Desktop Effects. Settings are saved in `kwinrc`
-and apply immediately to the running effect.
+Use the connector names shown in the control panel or by `kscreen-doctor -o`.
+For example, to keep one display neutral and boost another:
+
+```bash
+kwin-saturation --output DP-1 1.0
+kwin-saturation --output HDMI-A-1 1.5
+kwin-saturation --output DP-1          # read the effective value
+kwin-saturation --output HDMI-A-1 default  # use the shared default again
+```
+
+Setting a value from the command line enables Saturation Boost and applies the
+change immediately. The helper saves the settings in `kwinrc`.
 
 ## How it works
 
 The effect multiplies each window's `WindowPaintData` saturation value during
-KWin's paint pass. It runs late in the effect chain and uses KWin's existing
+KWin's paint pass for each output. A window spanning two displays receives
+each display's setting on its respective portion. The effect uses KWin's existing
 compositing shader without custom GLSL, an extra texture, or an additional
 fullscreen render pass. Actual performance depends on the desktop workload
 and graphics driver.
@@ -162,6 +181,7 @@ Configuration is stored in `kwinrc`:
 | Group | Key | Default | Purpose |
 | --- | --- | --- | --- |
 | `Effect-saturationeffect` | `Saturation` | `1.25` | Saturation multiplier; `1.0` is neutral |
+| `[Effect-saturationeffect][Outputs]` | Connector name, e.g. `DP-1` | Shared saturation | Override for this output |
 | `Effect-saturationeffect` | `Enabled` | `true` | Apply the configured saturation value |
 | `Plugins` | `saturationeffectEnabled` | Managed by KWin | Load or unload the effect |
 

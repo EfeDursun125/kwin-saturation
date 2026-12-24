@@ -8,6 +8,7 @@
 #include <KConfigGroup>
 #include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDBusConnection>
 #include <QDir>
 #include <QLabel>
@@ -186,6 +187,123 @@ private slots:
 		grayscale->click();
 		QCOMPARE(slider->value(), 0);
 		QVERIFY(grayscale->isChecked());
+	}
+
+	void independentDisplayLevels()
+	{
+		KConfigGroup config(KSharedConfig::openConfig(QStringLiteral("kwinrc")), "Effect-saturationeffect");
+		KConfigGroup outputs = config.group("Outputs");
+		config.writeEntry("Saturation", 1.4);
+		config.sync();
+
+		{
+			DigitalVibranceWindow window;
+			auto *selector = window.findChild<QComboBox *>("displaySelector");
+			auto *slider = window.findChild<QSlider *>("vibranceSlider");
+			auto *grayscale = window.findChild<QPushButton *>("grayscalePreset");
+			auto *enable = window.findChild<QCheckBox *>("enableCheckBox");
+			QVERIFY(selector && slider && grayscale && enable);
+			QTRY_VERIFY(slider->isEnabled());
+			QCOMPARE(selector->count(), 3);
+			QCOMPARE(slider->value(), 28);
+
+			selector->setCurrentText(QStringLiteral("DP-1"));
+			QCOMPARE(selector->currentText(), QStringLiteral("DP-1"));
+			QCOMPARE(slider->value(), 28);
+			QVERIFY(outputs.keyList().isEmpty());
+			grayscale->click();
+			QCOMPARE(outputs.readEntry("DP-1", -1.0), 0.0);
+
+			selector->setCurrentText(QStringLiteral("HDMI-A-1"));
+			QCOMPARE(slider->value(), 28);
+			slider->setValue(36);
+			enable->click();
+			QTRY_VERIFY(slider->isEnabled());
+			enable->click();
+			QCOMPARE(outputs.readEntry("HDMI-A-1", -1.0), 1.8);
+			QCOMPARE(config.readEntry("Saturation", -1.0), 1.4);
+		}
+
+		DigitalVibranceWindow restored;
+		auto *selector = restored.findChild<QComboBox *>("displaySelector");
+		auto *slider = restored.findChild<QSlider *>("vibranceSlider");
+		auto *reset = restored.findChild<QPushButton *>("useDefaultButton");
+		QVERIFY(selector && slider && reset);
+		QTRY_VERIFY(slider->isEnabled());
+		slider->setValue(20); // change the shared default
+		selector->setCurrentText(QStringLiteral("DP-1"));
+		QCOMPARE(slider->value(), 0);
+		reset->click();
+		QVERIFY(!outputs.hasKey("DP-1"));
+		QVERIFY(!reset->isEnabled());
+		QCOMPARE(slider->value(), 20);
+		selector->setCurrentText(QStringLiteral("HDMI-A-1"));
+		QCOMPARE(slider->value(), 36);
+
+		// The CLI notifies a running panel when it updates this connector.
+		KConfig otherClient(QStringLiteral("kwinrc"));
+		KConfigGroup(&otherClient, "Effect-saturationeffect").group("Outputs")
+			.writeEntry("HDMI-A-1", 1.25, KConfig::Notify);
+		otherClient.sync();
+		QTRY_COMPARE(slider->value(), 25);
+		QCOMPARE(selector->currentText(), QStringLiteral("HDMI-A-1"));
+	}
+
+	void disconnectedDisplayKeepsAdjustmentTarget()
+	{
+		KConfigGroup config(KSharedConfig::openConfig(QStringLiteral("kwinrc")), "Effect-saturationeffect");
+		KConfigGroup outputs = config.group("Outputs");
+		config.writeEntry("Saturation", 1.0);
+		outputs.writeEntry("DP-removed", 0.0);
+		config.sync();
+
+		DigitalVibranceWindow window;
+		window.show();
+		auto *selector = window.findChild<QComboBox *>("displaySelector");
+		auto *slider = window.findChild<QSlider *>("vibranceSlider");
+		auto *increase = window.findChild<QPushButton *>("increaseButton");
+		QVERIFY(selector && slider && increase);
+		QTRY_VERIFY(slider->isEnabled());
+
+		// The selector still has the connector that the platform just removed.
+		selector->addItem(QStringLiteral("DP-removed"), QStringLiteral("DP-removed"));
+		selector->setCurrentText(QStringLiteral("DP-removed"));
+		QCOMPARE(slider->value(), 0);
+
+		QTest::mousePress(increase, Qt::LeftButton);
+		QVERIFY(increase->isDown());
+		emit qApp->screenRemoved(nullptr);
+		QTest::mouseRelease(increase, Qt::LeftButton);
+		QCOMPARE(config.readEntry("Saturation", -1.0), 1.0);
+		QCOMPARE(outputs.readEntry("DP-removed", -1.0), 0.05);
+
+		// Holding the slider track repeats page steps without setting sliderDown.
+		QVERIFY(!slider->isSliderDown());
+		slider->triggerAction(QAbstractSlider::SliderPageStepAdd);
+		emit qApp->screenRemoved(nullptr);
+		slider->triggerAction(QAbstractSlider::SliderPageStepAdd);
+		QCOMPARE(config.readEntry("Saturation", -1.0), 1.0);
+		QCOMPARE(outputs.readEntry("DP-removed", -1.0), 0.55);
+
+		slider->setSliderDown(true);
+		emit qApp->screenRemoved(nullptr);
+		slider->setSliderPosition(38);
+		slider->setSliderDown(false);
+
+		QCOMPARE(config.readEntry("Saturation", -1.0), 1.0);
+		QCOMPARE(outputs.readEntry("DP-removed", -1.0), 1.9);
+		QCOMPARE(selector->currentData().toString(), QStringLiteral("DP-removed"));
+		QCOMPARE(selector->currentText(), QStringLiteral("DP-removed (disconnected)"));
+		QCOMPARE(slider->value(), 38);
+
+		QTest::keyClick(selector, Qt::Key_Home);
+		QCOMPARE(selector->currentData().toString(), QString());
+		QTRY_COMPARE(selector->findData(QStringLiteral("DP-removed")), -1);
+		QCOMPARE(slider->value(), 20);
+
+		slider->setValue(24);
+		QCOMPARE(config.readEntry("Saturation", -1.0), 1.2);
+		QCOMPARE(outputs.readEntry("DP-removed", -1.0), 1.9);
 	}
 
 	void themeFallbackAndLiveChanges()

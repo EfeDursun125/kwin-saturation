@@ -7,7 +7,7 @@
 #include "effect_status_monitor.h"
 #include "application_theme.h"
 
-#include <KSharedConfig>
+#include <KConfigWatcher>
 #include <QPointer>
 #include <QWidget>
 #include <array>
@@ -39,14 +39,17 @@ private:
 	void applyTheme();
 	void setupTray();
 	void showWindow();
+	void refreshDisplays();
+	void loadSelectedLevel();
 	void setSaturation(int value);
+	void applyLevelChange();
 	void setEffectEnabled(bool enabled);
-	void applySettings(bool enabledChanged);
 	void updateUIState();
 	void fitToContents();
 
 	std::unique_ptr<Ui::SaturationWindow> m_ui;
 	const KSharedConfig::Ptr m_config;
+	const KConfigWatcher::Ptr m_configWatcher;
 	EffectStatusMonitor m_effectMonitor;
 	ApplicationTheme m_theme;
 	QSystemTrayIcon *m_trayIcon = nullptr;

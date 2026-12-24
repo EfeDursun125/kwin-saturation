@@ -1,22 +1,81 @@
 #!/usr/bin/env bash
 # kwin-saturation — adjust the Saturation Boost effect on a running KWin.
-#
-# Usage: kwin-saturation <value>   (e.g. 1.25)
-#   value 1.0 = neutral, >1 = more vibrant, <1 = desaturated
-#
-# Writes the value into kwinrc, enables the plugin if necessary, and asks
-# KWin to reconfigure without restarting the compositor.
 set -euo pipefail
 
-VALUE="${1:-}"
-if [[ -z "$VALUE" ]]; then
-	CURRENT=$(kreadconfig6 --file kwinrc --group "Effect-saturationeffect" --key "Saturation" --default "1.25")
-	echo "current saturation: $CURRENT"
-	echo "usage: kwin-saturation <value> (e.g. 1.25)" >&2
+usage() {
+	echo "Usage: kwin-saturation <value>"
+	echo "       kwin-saturation --output <connector> [<value>|default]"
+}
+
+read_level() {
+	local fallback=$1 raw
+	shift
+	raw=$(kreadconfig6 --include-globals "$@" --default "$fallback") || return
+	LC_ALL=C SATURATION_RAW="$raw" awk -v fallback="$fallback" 'BEGIN {
+		value = ENVIRON["SATURATION_RAW"]
+		# QString::toDouble also trims Unicode whitespace; match its UTF-8 bytes.
+		space = "([[:space:]]|\302[\205\240]|\341\232\200|\342\200[\200-\212\250\251\257]|\342\201\237|\343\200\200)"
+		sub("^" space "+", "", value)
+		sub(space "+$", "", value)
+		if (value !~ /^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$/) {
+			print fallback
+			exit
+		}
+
+		number = value + 0
+		significand = value
+		sub(/[eE].*$/, "", significand)
+		# Qt rejects overflow and nonzero values that underflow to zero.
+		max_double = 1.7976931348623157e308
+		if (number > max_double || number < -max_double ||
+		    (number == 0 && significand ~ /[1-9]/))
+			print fallback
+		else if (number < 0)
+			print 0
+		else if (number > 2.5)
+			print 2.5
+		else
+			print value
+	}'
+}
+
+group=(--file kwinrc --group Effect-saturationeffect)
+target=("${group[@]}" --key Saturation)
+output=''
+if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then
+	usage
+	exit 0
+elif [[ "${1:-}" == --output ]]; then
+	if [[ -z "${2:-}" ]]; then
+		usage >&2
+		exit 1
+	fi
+	output=$2
+	target=("${group[@]}" --group Outputs --key "$output")
+	shift 2
+fi
+
+if [[ $# -eq 0 ]]; then
+	fallback=$(read_level 1.25 "${group[@]}" --key Saturation)
+	if [[ -n "$output" ]]; then
+		read_level "$fallback" "${target[@]}"
+		exit 0
+	fi
+	echo "current saturation: $fallback"
+	usage >&2
 	exit 1
 fi
 
-if [[ $# -ne 1 || ! "$VALUE" =~ ^[0-9]+([.][0-9]+)?$ ]] || ! LC_ALL=C awk -v value="$VALUE" 'BEGIN {exit !(value >= 0 && value <= 2.5)}'; then
+if [[ $# -ne 1 ]]; then
+	usage >&2
+	exit 1
+fi
+value=$1
+if [[ -n "$output" && "$value" == default ]]; then
+	write_args=(--delete)
+elif [[ "$value" =~ ^[0-9]+([.][0-9]+)?$ ]] && LC_ALL=C awk -v value="$value" 'BEGIN {exit !(value >= 0 && value <= 2.5)}'; then
+	write_args=("$value")
+else
 	echo "Error: saturation must be a number between 0.0 and 2.5." >&2
 	exit 1
 fi
@@ -33,9 +92,17 @@ if [[ -z "$QDBUS" ]]; then
 	exit 1
 fi
 
-kwriteconfig6 --file kwinrc --group "Effect-saturationeffect" --key "Enabled" "true"
-kwriteconfig6 --file kwinrc --group "Effect-saturationeffect" --key "Saturation" "$VALUE"
-kwriteconfig6 --file kwinrc --group "Plugins" --key "saturationeffectEnabled" "true"
+kwriteconfig6 --notify "${target[@]}" "${write_args[@]}"
+kwriteconfig6 --notify "${group[@]}" --key Enabled true
+kwriteconfig6 --notify --file kwinrc --group "Plugins" --key "saturationeffectEnabled" "true"
 "$QDBUS" org.kde.KWin /KWin org.kde.KWin.reconfigure
-"$QDBUS" org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect saturationeffect
-echo "saturation set to $VALUE"
+effects=("$QDBUS" org.kde.KWin /Effects)
+if [[ $("${effects[@]}" org.kde.kwin.Effects.isEffectLoaded saturationeffect) != true ]]; then
+	"${effects[@]}" org.kde.kwin.Effects.loadEffect saturationeffect >/dev/null
+	if [[ $("${effects[@]}" org.kde.kwin.Effects.isEffectLoaded saturationeffect) != true ]]; then
+		echo "KWin could not load Saturation Boost." >&2
+		exit 1
+	fi
+fi
+"${effects[@]}" org.kde.kwin.Effects.reconfigureEffect saturationeffect
+echo "${output:+$output }saturation set to $value"
