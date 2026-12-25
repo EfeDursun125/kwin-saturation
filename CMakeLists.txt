@@ -27,7 +27,7 @@ find_package(KF6Config REQUIRED)
 
 # KWin development headers/CMake config and transitive dependencies.
 # On Arch/CachyOS, KWin's Vulkan dependency check requires vulkan-headers.
-find_package(KWin REQUIRED)
+find_package(KWin 6.6 REQUIRED)
 
 add_library(saturationeffect MODULE
 	saturationeffect.cpp

@@ -21,7 +21,7 @@ Wayland sessions. KWin Saturation combines a native KWin effect with
 
 ## Requirements
 
-- A distribution that provides KWin 6 development packages.
+- KWin 6.6 or newer, with its development packages.
 - A C++20 compiler, CMake 3.16 or newer, Qt 6, and KDE Frameworks 6 development packages.
 
 Plasma 5 is not supported. Distribution detection alone does not guarantee
@@ -97,7 +97,7 @@ Releases whose repositories only provide Plasma 5 cannot build this project.
 The automatic installer checks the available `kwin-dev` version before
 installing dependencies.
 
-**Fedora 40+ Based**
+**Fedora (with KWin 6.6 or newer)**
 
 ```bash
 sudo dnf install gcc-c++ make cmake extra-cmake-modules \

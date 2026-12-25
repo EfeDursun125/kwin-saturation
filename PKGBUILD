@@ -11,7 +11,7 @@ depends=(
     'glibc'
     'kconfig'
     'kcoreaddons'
-    'kwin>=6'
+    'kwin>=6.6'
     'qt6-base'
     'qt6-svg'
     'qt6-tools'

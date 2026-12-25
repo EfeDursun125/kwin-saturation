@@ -151,7 +151,7 @@ case "$family" in
         if [[ "$dry_run" == false ]]; then
             candidate=$(LC_ALL=C apt-cache policy kwin-dev | awk '/Candidate:/ {print $2; exit}')
             [[ -n "$candidate" && "$candidate" != '(none)' ]] || die 'kwin-dev is not available in your configured repositories.'
-            dpkg --compare-versions "${candidate#*:}" ge 6.0 || die 'Your repositories provide Plasma 5. Use a distribution release with Plasma 6 development packages.'
+            dpkg --compare-versions "${candidate#*:}" ge 6.6 || die 'KWin 6.6 or newer is required. Use a distribution release that provides it.'
         fi
         run sudo apt-get install build-essential cmake extra-cmake-modules \
             kwin-dev qt6-base-dev qt6-svg-dev qdbus-qt6 libkf6config-dev \
