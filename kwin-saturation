@@ -10,7 +10,7 @@ usage() {
 read_level() {
 	local fallback=$1 raw
 	shift
-	raw=$(kreadconfig6 --include-globals "$@" --default "$fallback") || return
+	raw=$(kreadconfig6 "$@" --default "$fallback") || return
 	LC_ALL=C SATURATION_RAW="$raw" awk -v fallback="$fallback" 'BEGIN {
 		value = ENVIRON["SATURATION_RAW"]
 		# QString::toDouble also trims Unicode whitespace; match its UTF-8 bytes.

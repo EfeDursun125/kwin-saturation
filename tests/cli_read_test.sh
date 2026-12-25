@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export LC_ALL=C.UTF-8
 
 cli=$1
 test_config_dir=$(mktemp -d)
@@ -55,7 +56,3 @@ if actual=$(bash "$cli" 2>"$test_config_dir/usage"); then
 fi
 [[ "$actual" == 'current saturation: 0' ]]
 [[ -s "$test_config_dir/usage" ]]
-
-kwriteconfig6 "${group[@]}" --key Saturation --delete
-kwriteconfig6 --file kdeglobals --group Effect-saturationeffect --key Saturation 1.6
-expect_level 1.6
