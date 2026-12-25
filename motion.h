@@ -20,10 +20,27 @@ inline QEasingCurve standard()
 	return curve;
 }
 
+// Material 3 Expressive springs as curves. Spatial ones move position, size and
+// corners and overshoot a little; colour and opacity use standard() instead.
+inline QEasingCurve spatial()
+{
+	QEasingCurve curve(QEasingCurve::BezierSpline);
+	curve.addCubicBezierSegment(QPointF(0.38, 1.21), QPointF(0.22, 1.0), QPointF(1.0, 1.0));
+	return curve;
+}
+
+inline QEasingCurve spatialFast()
+{
+	QEasingCurve curve(QEasingCurve::BezierSpline);
+	curve.addCubicBezierSegment(QPointF(0.42, 1.67), QPointF(0.21, 0.9), QPointF(1.0, 1.0));
+	return curve;
+}
+
 // Runs animation from one value to another, or sets the value at once when
 // motion is off or nothing is on screen to see it move.
 template<typename Setter>
-void run(QVariantAnimation &animation, double from, double to, int milliseconds, double factor, bool visible, Setter set)
+void run(QVariantAnimation &animation, double from, double to, int milliseconds, double factor, bool visible, Setter set,
+	const QEasingCurve &easing = standard())
 {
 	animation.stop();
 	const int duration = qRound(milliseconds * factor);
@@ -35,7 +52,7 @@ void run(QVariantAnimation &animation, double from, double to, int milliseconds,
 	animation.setStartValue(from);
 	animation.setEndValue(to);
 	animation.setDuration(duration);
-	animation.setEasingCurve(standard());
+	animation.setEasingCurve(easing);
 	animation.start();
 }
 }

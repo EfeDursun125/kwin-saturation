@@ -240,6 +240,8 @@ void DigitalVibranceWindow::applyTheme()
 	setStyleSheet(stylesheet);
 	setPalette(m_theme.colors());
 	m_ui->enableCheckBox->setPalette(m_theme.colors());
+	m_ui->displaySelector->setPalette(m_theme.colors());
+	m_ui->displaySelector->setAnimationFactor(m_theme.animationFactor());
 	if (m_presetIndicator)
 		m_presetIndicator->setColor(m_theme.colors().color(QPalette::Highlight));
 	if (m_trayMenu)

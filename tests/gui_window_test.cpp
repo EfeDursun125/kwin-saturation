@@ -2,6 +2,7 @@
  * SPDX-FileCopyrightText: 2026 EfeDursun125
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#include "display_selector.h"
 #include "gui_window.h"
 #include "effect_toggle.h"
 
@@ -247,6 +248,47 @@ private slots:
 		otherClient.sync();
 		QTRY_COMPARE(slider->value(), 25);
 		QCOMPARE(selector->currentText(), QStringLiteral("HDMI-A-1"));
+	}
+
+	void displayListOpensInsideTheWindow()
+	{
+		DigitalVibranceWindow window;
+		window.show();
+		auto *const selector = window.findChild<QComboBox *>(QStringLiteral("displaySelector"));
+		QVERIFY(selector);
+		QTRY_VERIFY(selector->isVisible());
+		const auto list = [&window]() { return dynamic_cast<DisplayMenu *>(window.focusWidget()); };
+		window.activateWindow();
+
+		QTest::mouseClick(selector, Qt::LeftButton);
+		QVERIFY(list());
+		QTest::keyClick(list(), Qt::Key_Down);
+		QCOMPARE(selector->currentIndex(), 0); // moving the highlight doesn't choose
+		QTest::keyClick(list(), Qt::Key_Return);
+		QCOMPARE(selector->currentText(), QStringLiteral("DP-1"));
+		QVERIFY(!list());
+
+		QTest::mouseClick(selector, Qt::LeftButton);
+		QPointer<DisplayMenu> menu = list();
+		QVERIFY(menu);
+		QTest::mouseClick(menu, Qt::LeftButton, {}, selector->mapTo(&window, QPoint(40, selector->height() + 4 + 5 + 10)));
+		QCOMPARE(selector->currentIndex(), 0);
+		QTRY_VERIFY(!menu);
+
+		// Escape closes the list and leaves the window open.
+		selector->showPopup();
+		QVERIFY(list());
+		QTest::keyClick(list(), Qt::Key_Escape);
+		QVERIFY(!list());
+		QVERIFY(window.isVisible());
+
+		// A display change closes a list that would be out of date.
+		selector->showPopup();
+		menu = list();
+		QVERIFY(menu);
+		emit qApp->screenRemoved(nullptr);
+		QTRY_VERIFY(!menu);
+		QCOMPARE(selector->count(), 3);
 	}
 
 	void disconnectedDisplayKeepsAdjustmentTarget()

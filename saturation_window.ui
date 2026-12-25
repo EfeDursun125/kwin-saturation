@@ -49,7 +49,7 @@
      </layout></item>
      <item><layout class="QHBoxLayout" name="displayRow" stretch="0,1,0">
       <item><widget class="QLabel" name="displayLabel"><property name="text"><string>&amp;Display</string></property><property name="buddy"><cstring>displaySelector</cstring></property></widget></item>
-      <item><widget class="QComboBox" name="displaySelector"><property name="accessibleName"><string>Display</string></property></widget></item>
+      <item><widget class="DisplaySelector" name="displaySelector"><property name="accessibleName"><string>Display</string></property></widget></item>
       <item><widget class="QPushButton" name="useDefaultButton"><property name="text"><string>Use shared default</string></property></widget></item>
      </layout></item>
      <item><widget class="ColorReference" name="colorReference" native="true"/></item>
@@ -86,7 +86,7 @@
    </widget></item>
   </layout>
  </widget>
- <customwidgets><customwidget><class>EffectToggle</class><extends>QCheckBox</extends><header>effect_toggle.h</header></customwidget><customwidget><class>ColorReference</class><extends>QWidget</extends><header>color_reference.h</header><container>1</container></customwidget></customwidgets>
+ <customwidgets><customwidget><class>DisplaySelector</class><extends>QComboBox</extends><header>display_selector.h</header></customwidget><customwidget><class>EffectToggle</class><extends>QCheckBox</extends><header>effect_toggle.h</header></customwidget><customwidget><class>ColorReference</class><extends>QWidget</extends><header>color_reference.h</header><container>1</container></customwidget></customwidgets>
  <resources/>
  <connections/>
 </ui>
