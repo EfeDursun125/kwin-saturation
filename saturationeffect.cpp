@@ -10,6 +10,7 @@
 #include <core/output.h>
 #include <KSharedConfig>
 #include <QScopedValueRollback>
+#include <QScopeGuard>
 #include <algorithm>
 
 namespace KWin
@@ -81,6 +82,9 @@ SaturationEffect::PaintResult SaturationEffect::paintWindow(const RenderTarget &
 		const RenderViewport &viewport, EffectWindow *w, int mask, const Region &region, WindowPaintData &data)
 {
 	// Keep the output-dependent adjustment out of other effects' cached window textures.
+	// Restore it afterwards: Slide reuses one data object for every screen.
+	const qreal previous = data.saturation();
+	const auto restore = qScopeGuard([&data, previous]() { data.setSaturation(previous); });
 	data.multiplySaturation(m_paintLevel);
 	return effects->paintWindow(renderTarget, viewport, w, mask, region, data);
 }
