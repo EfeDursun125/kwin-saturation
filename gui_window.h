@@ -40,9 +40,10 @@ private:
 	void setupTray();
 	void showWindow();
 	void refreshDisplays();
-	void loadSelectedLevel();
+	void loadSelectedColors();
 	void setSaturation(int value);
-	void applyLevelChange();
+	void setAdjustment(const char *group, int value);
+	void applyColorChange();
 	void setEffectEnabled(bool enabled);
 	void updateUIState();
 	void fitToContents();

@@ -5,6 +5,7 @@ set -euo pipefail
 usage() {
 	echo "Usage: kwin-saturation <value>"
 	echo "       kwin-saturation --output <connector> [<value>|default]"
+	echo "       kwin-saturation --output <connector> --temperature|--tint [<-100 to 100>|default]"
 }
 
 read_level() {
@@ -39,9 +40,23 @@ read_level() {
 	}'
 }
 
+# Match QString::toInt() and the effect's clamping.
+read_adjustment() {
+	local raw value=0
+	raw=$(kreadconfig6 "$@" --default 0) || return
+	if [[ "$raw" =~ ^[[:space:]]*([+-]?)0*([0-9]{1,10})[[:space:]]*$ ]]; then
+		value=$((${BASH_REMATCH[1]}10#${BASH_REMATCH[2]}))
+		if ((value > 2147483647 || value < -2147483648)); then
+			value=0
+		fi
+	fi
+	echo $((value > 100 ? 100 : value < -100 ? -100 : value))
+}
+
 group=(--file kwinrc --group Effect-saturationeffect)
 target=("${group[@]}" --key Saturation)
 output=''
+setting=saturation
 if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then
 	usage
 	exit 0
@@ -53,9 +68,18 @@ elif [[ "${1:-}" == --output ]]; then
 	output=$2
 	target=("${group[@]}" --group Outputs --key "$output")
 	shift 2
+	if [[ "${1:-}" == --temperature || "${1:-}" == --tint ]]; then
+		setting=${1#--}
+		target=("${group[@]}" --group "${setting^}" --key "$output")
+		shift
+	fi
 fi
 
 if [[ $# -eq 0 ]]; then
+	if [[ "$setting" != saturation ]]; then
+		read_adjustment "${target[@]}"
+		exit
+	fi
 	fallback=$(read_level 1.25 "${group[@]}" --key Saturation)
 	if [[ -n "$output" ]]; then
 		read_level "$fallback" "${target[@]}"
@@ -73,6 +97,12 @@ fi
 value=$1
 if [[ -n "$output" && "$value" == default ]]; then
 	write_args=(--delete)
+elif [[ "$setting" != saturation ]]; then
+	if [[ ! "$value" =~ ^-?(100|[1-9]?[0-9])$ ]]; then
+		echo "Error: $setting must be a whole number between -100 and 100." >&2
+		exit 1
+	fi
+	write_args=(-- "$value")
 elif [[ "$value" =~ ^[0-9]+([.][0-9]+)?$ ]] && LC_ALL=C awk -v value="$value" 'BEGIN {exit !(value >= 0 && value <= 2.5)}'; then
 	write_args=("$value")
 else
@@ -93,6 +123,12 @@ if [[ -z "$QDBUS" ]]; then
 fi
 
 kwriteconfig6 --notify "${target[@]}" "${write_args[@]}"
+if [[ "$setting" == saturation && "$value" == default ]]; then
+	# Resetting a display also clears its temperature and tint, like the control panel.
+	for name in Temperature Tint; do
+		kwriteconfig6 --notify "${group[@]}" --group "$name" --key "$output" --delete
+	done
+fi
 kwriteconfig6 --notify "${group[@]}" --key Enabled true
 kwriteconfig6 --notify --file kwinrc --group "Plugins" --key "saturationeffectEnabled" "true"
 "$QDBUS" org.kde.KWin /KWin org.kde.KWin.reconfigure
@@ -105,4 +141,4 @@ if [[ $("${effects[@]}" org.kde.kwin.Effects.isEffectLoaded saturationeffect) !=
 	fi
 fi
 "${effects[@]}" org.kde.kwin.Effects.reconfigureEffect saturationeffect
-echo "${output:+$output }saturation set to $value"
+echo "${output:+$output }$setting set to $value"

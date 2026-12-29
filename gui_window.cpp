@@ -132,16 +132,28 @@ DigitalVibranceWindow::DigitalVibranceWindow(QWidget *parent)
 		});
 	}
 	connect(m_ui->vibranceSlider, &QSlider::valueChanged, this, &DigitalVibranceWindow::setSaturation);
-	connect(m_ui->displaySelector, &QComboBox::currentIndexChanged, this, &DigitalVibranceWindow::loadSelectedLevel);
+	connect(m_ui->temperatureSlider, &QSlider::valueChanged, this, [this](int value)
+	{
+		setAdjustment(SaturationSettings::temperature, value);
+	});
+	connect(m_ui->tintSlider, &QSlider::valueChanged, this, [this](int value)
+	{
+		setAdjustment(SaturationSettings::tint, value);
+	});
+	connect(m_ui->temperatureValue, &QSpinBox::valueChanged, m_ui->temperatureSlider, &QSlider::setValue);
+	connect(m_ui->tintValue, &QSpinBox::valueChanged, m_ui->tintSlider, &QSlider::setValue);
+	connect(m_ui->displaySelector, &QComboBox::currentIndexChanged, this, &DigitalVibranceWindow::loadSelectedColors);
 	connect(m_ui->displaySelector, &QComboBox::activated, this, &DigitalVibranceWindow::refreshDisplays, Qt::QueuedConnection);
 	connect(qApp, &QGuiApplication::screenAdded, this, &DigitalVibranceWindow::refreshDisplays);
 	connect(qApp, &QGuiApplication::screenRemoved, this, &DigitalVibranceWindow::refreshDisplays);
-	connect(m_configWatcher.data(), &KConfigWatcher::configChanged, this, &DigitalVibranceWindow::loadSelectedLevel);
+	connect(m_configWatcher.data(), &KConfigWatcher::configChanged, this, &DigitalVibranceWindow::loadSelectedColors);
 	connect(m_ui->useDefaultButton, &QPushButton::clicked, this, [this]()
 	{
 		const QString output = m_ui->displaySelector->currentData().toString();
-		KConfigGroup(m_config, SaturationSettings::group).group(SaturationSettings::outputs).deleteEntry(output);
-		applyLevelChange();
+		KConfigGroup config(m_config, SaturationSettings::group);
+		for (const char *name : {SaturationSettings::outputs, SaturationSettings::temperature, SaturationSettings::tint})
+			config.group(name).deleteEntry(output);
+		applyColorChange();
 	});
 	connect(m_ui->decreaseButton, &QPushButton::clicked, this, [this]()
 	{
@@ -196,7 +208,7 @@ void DigitalVibranceWindow::applyTheme()
 		"QLabel#statusBadge { color: palette(highlight); }"
 		"QLabel#percentageLabel { font-size: 56px; font-weight: 500; }"
 		"QLabel#presetsLabel { font-weight: 600; }"
-		"QLabel#minimumLabel, QLabel#maximumLabel { color: %1; }"
+		"QLabel#minimumLabel, QLabel#maximumLabel, QLabel#warmLabel, QLabel#coolLabel, QLabel#greenLabel, QLabel#magentaLabel { color: %1; }"
 		"QLabel#errorTitle { color: palette(window-text); font-size: 18px; font-weight: 600; }"
 		"QLabel#effectNotice { color: %1; }"
 		"QFrame#separator { color: palette(midlight); max-height: 1px; }"
@@ -210,6 +222,7 @@ void DigitalVibranceWindow::applyTheme()
 		"QSlider::sub-page:horizontal { background: palette(highlight); border-radius: 2px; }"
 		"QSlider::handle:horizontal { width: 14px; margin: -6px 0; background: palette(highlight); border: 1px solid palette(window); border-radius: 7px; }"
 		"QSlider::handle:horizontal:hover, QSlider::handle:horizontal:focus { background: palette(window-text); }"
+		"QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled { background: palette(mid); }"
 		"QWidget:focus { outline: none; }"
 		"QLabel:focus, QCheckBox:focus, QPushButton:focus, QSlider:focus, QMenu:focus { outline: none; }"
 	).arg(m_theme.colors().color(QPalette::PlaceholderText).name(), QString::number(buttonPadY), QString::number(buttonPadX));
@@ -242,6 +255,8 @@ void DigitalVibranceWindow::applyTheme()
 	m_ui->enableCheckBox->setPalette(m_theme.colors());
 	m_ui->displaySelector->setPalette(m_theme.colors());
 	m_ui->displaySelector->setAnimationFactor(m_theme.animationFactor());
+	m_ui->temperatureValue->setPalette(m_theme.colors());
+	m_ui->tintValue->setPalette(m_theme.colors());
 	if (m_presetIndicator)
 		m_presetIndicator->setColor(m_theme.colors().color(QPalette::Highlight));
 	if (m_trayMenu)
@@ -350,20 +365,36 @@ void DigitalVibranceWindow::refreshDisplays()
 	if (!previous.isEmpty() && selector->findData(previous) < 0)
 		selector->addItem(tr("%1 (disconnected)").arg(previous), previous);
 	selector->setCurrentIndex(std::max(0, selector->findData(previous)));
-	loadSelectedLevel();
+	loadSelectedColors();
 }
 
-void DigitalVibranceWindow::loadSelectedLevel()
+void DigitalVibranceWindow::loadSelectedColors()
 {
 	const KConfigGroup config(m_config, SaturationSettings::group);
 	const KConfigGroup outputs = config.group(SaturationSettings::outputs);
 	const QString output = m_ui->displaySelector->currentData().toString();
 	const double fallback = SaturationSettings::defaultLevel(config);
+	const KConfigGroup temperatures = config.group(SaturationSettings::temperature);
+	const KConfigGroup tints = config.group(SaturationSettings::tint);
+	const int temperature = output.isEmpty() ? 0 : SaturationSettings::readAdjustment(temperatures, output);
+	const int tint = output.isEmpty() ? 0 : SaturationSettings::readAdjustment(tints, output);
 	m_currentSaturation = output.isEmpty() ? fallback : SaturationSettings::readLevel(outputs, output, fallback);
+	m_ui->whiteBalance->setEnabled(!output.isEmpty());
+	m_ui->footerLabel->setText(output.isEmpty() ? tr("Select a display to adjust temperature and tint.")
+		: tr("Neutral values are 100% saturation and 0 for temperature and tint."));
+	const QSignalBlocker temperatureBlocker(m_ui->temperatureSlider);
+	const QSignalBlocker tintBlocker(m_ui->tintSlider);
+	const QSignalBlocker temperatureValueBlocker(m_ui->temperatureValue);
+	const QSignalBlocker tintValueBlocker(m_ui->tintValue);
 	const QSignalBlocker blocker(m_ui->vibranceSlider);
 	m_ui->vibranceSlider->setValue(qRound(m_currentSaturation * 20.0));
+	m_ui->temperatureSlider->setValue(temperature);
+	m_ui->temperatureValue->setValue(temperature);
+	m_ui->tintSlider->setValue(tint);
+	m_ui->tintValue->setValue(tint);
 	m_ui->useDefaultButton->setVisible(!output.isEmpty());
-	m_ui->useDefaultButton->setEnabled(!output.isEmpty() && outputs.hasKey(output));
+	m_ui->useDefaultButton->setEnabled(!output.isEmpty() && (outputs.hasKey(output)
+		|| temperatures.hasKey(output) || tints.hasKey(output)));
 	if (m_trayPresetsMenu)
 		m_trayPresetsMenu->setTitle(tr("Presets — %1").arg(m_ui->displaySelector->currentText()));
 	m_isEffectEnabled = config.readEntry("Enabled", true)
@@ -383,13 +414,23 @@ void DigitalVibranceWindow::setSaturation(int value)
 		config.writeEntry(SaturationSettings::saturation, value / 20.0);
 	else
 		config.group(SaturationSettings::outputs).writeEntry(output, value / 20.0);
-	applyLevelChange();
+	applyColorChange();
 }
 
-void DigitalVibranceWindow::applyLevelChange()
+void DigitalVibranceWindow::setAdjustment(const char *group, int value)
+{
+	const QString output = m_ui->displaySelector->currentData().toString();
+	if (!m_effectMonitor.controlsAvailable() || output.isEmpty())
+		return;
+
+	KConfigGroup(m_config, SaturationSettings::group).group(group).writeEntry(output, value);
+	applyColorChange();
+}
+
+void DigitalVibranceWindow::applyColorChange()
 {
 	m_config->sync();
-	loadSelectedLevel();
+	loadSelectedColors();
 	if (m_isEffectEnabled)
 		reconfigureEffect(false);
 }

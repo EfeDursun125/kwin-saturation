@@ -10,6 +10,7 @@
 #include <effect/effecthandler.h>
 
 #include <QHash>
+#include <QVector3D>
 #include <utility>
 
 namespace KWin
@@ -53,6 +54,7 @@ private:
 	void updateActiveOutputs();
 
 	QHash<QString, float> m_outputLevels;
+	QHash<QString, QVector3D> m_outputGains;
 	float m_defaultLevel = 1.25f;
 	float m_paintLevel = 1.25f;
 	bool m_active = false;

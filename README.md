@@ -7,7 +7,7 @@
       
 # KWin Saturation
 
-A native KWin 6 effect for adjusting vibrance per display.
+A native KWin 6 effect for adjusting vibrance, color temperature, and tint per display.
     </td>
   </tr>
 </table>
@@ -16,7 +16,8 @@ Adjust desktop saturation and digital vibrance on KDE Plasma 6, including
 Wayland sessions. KWin Saturation combines a native KWin effect with
 **Digital Vibrance**, a Qt 6 control panel for live adjustments.
 
-- Uses KWin's existing window compositing pipeline without a separate fullscreen pass.
+- Adjusts saturation in KWin's existing window compositing pipeline without a separate pass.
+- Temperature and tint are optional and add one blending pass only on displays that use them.
 - Works with GPUs and drivers supported by KWin's compositing backend.
 
 ## Requirements
@@ -130,10 +131,15 @@ kwin-saturation-gui
 Choose a connector under **Display** and adjust its slider or select a preset.
 **Shared default** controls displays without an override and starts at your
 existing desktop saturation. **Use shared default** clears the selected
-display's override. Settings follow the connector name (such as `DP-1`) across
-restarts and reconnects. If the selected display disconnects, it stays selected
-and is marked disconnected until it reconnects or you choose another target.
+display's saturation override, temperature, and tint. Settings follow the
+connector name (such as `DP-1`) across restarts and reconnects. If the selected
+display disconnects, it stays selected and is marked disconnected until it
+reconnects or you choose another target.
 Mirrored monitors that KWin presents as one logical display share its setting.
+
+**Temperature** (warm to cool) and **Tint** (green to magenta) range from -100 to
+100, and `0` is neutral. They are set per display and have no shared default, so
+select a connector to enable them. Presets change only saturation.
 
 Tray presets apply to the target named in the presets menu. **Enable effect**
 pauses or resumes all displays together.
@@ -161,7 +167,16 @@ For example, to keep one display neutral and boost another:
 kwin-saturation --output DP-1 1.0
 kwin-saturation --output HDMI-A-1 1.5
 kwin-saturation --output DP-1          # read the effective value
-kwin-saturation --output HDMI-A-1 default  # use the shared default again
+kwin-saturation --output HDMI-A-1 default  # shared saturation, neutral temperature and tint
+```
+
+Temperature and tint take whole numbers from -100 to 100 and need a connector:
+
+```bash
+kwin-saturation --output DP-1 --temperature -20   # warmer
+kwin-saturation --output DP-1 --tint 10           # more magenta
+kwin-saturation --output DP-1 --tint              # read the current value
+kwin-saturation --output DP-1 --temperature default  # reset only temperature
 ```
 
 Setting a value from the command line enables Saturation Boost and applies the
@@ -171,10 +186,15 @@ change immediately. The helper saves the settings in `kwinrc`.
 
 The effect multiplies each window's `WindowPaintData` saturation value during
 KWin's paint pass for each output. A window spanning two displays receives
-each display's setting on its respective portion. The effect uses KWin's existing
+each display's setting on its respective portion. Saturation uses KWin's existing
 compositing shader without custom GLSL, an extra texture, or an additional
-fullscreen render pass. Actual performance depends on the desktop workload
-and graphics driver.
+render pass.
+
+When a display has a nonzero temperature or tint, the effect also blends a color
+over the area KWin has just repainted on that display, using one of KWin's
+built-in shaders. This can cover the whole screen, for example during desktop
+animations. On HDR displays the adjustment is approximate for colors away from
+reference white.
 
 Configuration is stored in `kwinrc`:
 
@@ -182,7 +202,9 @@ Configuration is stored in `kwinrc`:
 | --- | --- | --- | --- |
 | `Effect-saturationeffect` | `Saturation` | `1.25` | Saturation multiplier; `1.0` is neutral |
 | `[Effect-saturationeffect][Outputs]` | Connector name, e.g. `DP-1` | Shared saturation | Override for this output |
-| `Effect-saturationeffect` | `Enabled` | `true` | Apply the configured saturation value |
+| `[Effect-saturationeffect][Temperature]` | Connector name | `0` | `-100` (warm) to `100` (cool) for this output |
+| `[Effect-saturationeffect][Tint]` | Connector name | `0` | `-100` (green) to `100` (magenta) for this output |
+| `Effect-saturationeffect` | `Enabled` | `true` | Apply the configured color settings |
 | `Plugins` | `saturationeffectEnabled` | Managed by KWin | Load or unload the effect |
 
 ## Troubleshooting

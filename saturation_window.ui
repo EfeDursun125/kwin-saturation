@@ -50,7 +50,7 @@
      <item><layout class="QHBoxLayout" name="displayRow" stretch="0,1,0">
       <item><widget class="QLabel" name="displayLabel"><property name="text"><string>&amp;Display</string></property><property name="buddy"><cstring>displaySelector</cstring></property></widget></item>
       <item><widget class="DisplaySelector" name="displaySelector"><property name="accessibleName"><string>Display</string></property></widget></item>
-      <item><widget class="QPushButton" name="useDefaultButton"><property name="text"><string>Use shared default</string></property></widget></item>
+      <item><widget class="QPushButton" name="useDefaultButton"><property name="text"><string>Use shared default</string></property><property name="toolTip"><string>Clears this display's saturation, temperature, and tint.</string></property></widget></item>
      </layout></item>
      <item><widget class="ColorReference" name="colorReference" native="true"/></item>
      <item><layout class="QVBoxLayout" name="sliderLayout">
@@ -70,7 +70,7 @@
      </layout></item>
      <item><layout class="QVBoxLayout" name="presetsLayout">
       <property name="spacing"><number>10</number></property>
-      <item><widget class="QLabel" name="presetsLabel"><property name="text"><string>Presets</string></property></widget></item>
+      <item><widget class="QLabel" name="presetsLabel"><property name="text"><string>Saturation presets</string></property></widget></item>
       <item><layout class="QGridLayout" name="presetsGrid">
        <property name="spacing"><number>8</number></property>
        <item row="0" column="0"><widget class="QPushButton" name="grayscalePreset"><property name="text"><string>Grayscale · 0%</string></property><property name="checkable"><bool>true</bool></property></widget></item>
@@ -81,7 +81,24 @@
        <item row="1" column="2"><widget class="QPushButton" name="strongPreset"><property name="text"><string>Strong · 200%</string></property><property name="checkable"><bool>true</bool></property></widget></item>
       </layout></item>
      </layout></item>
-     <item><widget class="QLabel" name="footerLabel"><property name="text"><string>100% preserves the original colors.</string></property></widget></item>
+     <item><widget class="QWidget" name="whiteBalance" native="true">
+      <layout class="QGridLayout" name="whiteBalanceLayout" columnstretch="0,0,1,0,0">
+       <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+       <property name="horizontalSpacing"><number>8</number></property>
+       <property name="verticalSpacing"><number>12</number></property>
+       <item row="0" column="0"><widget class="QLabel" name="temperatureLabel"><property name="text"><string>&amp;Temperature</string></property><property name="buddy"><cstring>temperatureSlider</cstring></property></widget></item>
+       <item row="0" column="1"><widget class="QLabel" name="warmLabel"><property name="text"><string>Warm</string></property></widget></item>
+       <item row="0" column="2"><widget class="QSlider" name="temperatureSlider"><property name="minimum"><number>-100</number></property><property name="maximum"><number>100</number></property><property name="pageStep"><number>10</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="accessibleName"><string>Color temperature</string></property><property name="toolTip"><string>Negative values warm whites. Positive values cool whites.</string></property></widget></item>
+       <item row="0" column="3"><widget class="QLabel" name="coolLabel"><property name="text"><string>Cool</string></property></widget></item>
+       <item row="0" column="4"><widget class="QSpinBox" name="temperatureValue"><property name="minimum"><number>-100</number></property><property name="maximum"><number>100</number></property><property name="keyboardTracking"><bool>false</bool></property><property name="buttonSymbols"><enum>QAbstractSpinBox::NoButtons</enum></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="accessibleName"><string>Temperature value</string></property></widget></item>
+       <item row="1" column="0"><widget class="QLabel" name="tintLabel"><property name="text"><string>T&amp;int</string></property><property name="buddy"><cstring>tintSlider</cstring></property></widget></item>
+       <item row="1" column="1"><widget class="QLabel" name="greenLabel"><property name="text"><string>Green</string></property></widget></item>
+       <item row="1" column="2"><widget class="QSlider" name="tintSlider"><property name="minimum"><number>-100</number></property><property name="maximum"><number>100</number></property><property name="pageStep"><number>10</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="accessibleName"><string>Color tint</string></property><property name="toolTip"><string>Negative values add green. Positive values add magenta.</string></property></widget></item>
+       <item row="1" column="3"><widget class="QLabel" name="magentaLabel"><property name="text"><string>Magenta</string></property></widget></item>
+       <item row="1" column="4"><widget class="QSpinBox" name="tintValue"><property name="minimum"><number>-100</number></property><property name="maximum"><number>100</number></property><property name="keyboardTracking"><bool>false</bool></property><property name="buttonSymbols"><enum>QAbstractSpinBox::NoButtons</enum></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="accessibleName"><string>Tint value</string></property></widget></item>
+      </layout>
+     </widget></item>
+     <item><widget class="QLabel" name="footerLabel"><property name="text"><string>Select a display to adjust temperature and tint.</string></property></widget></item>
     </layout>
    </widget></item>
   </layout>

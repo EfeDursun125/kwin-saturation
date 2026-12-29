@@ -6,7 +6,7 @@ probe=$2
 cli=$3
 
 if [[ ${4:-} != private ]]; then
-	for program in kwin_wayland spectacle; do
+	for program in kwin_wayland spectacle kwriteconfig6; do
 		if ! command -v "$program" >/dev/null; then
 			echo "Skipping compositor test: $program is unavailable."
 			exit 77
@@ -106,3 +106,28 @@ capture swapped
 "${effects[@]}" org.kde.kwin.Effects.unloadEffect colorblindnesscorrection
 capture restored
 "$probe" baseline.png corrected.png swapped.png restored.png
+
+balance() {
+	bash "$cli" --output "${names[0]}" --temperature "$1"
+	bash "$cli" --output "${names[1]}" --tint "$2"
+	kwriteconfig6 --file kwinrc --group Effect-saturationeffect --key Enabled "$3"
+	"${effects[@]}" org.kde.kwin.Effects.reconfigureEffect saturationeffect
+}
+
+bash "$cli" --output "${names[0]}" 0.0
+bash "$cli" --output "${names[1]}" 1.0
+balance 60 60 true
+capture whitebalance
+capture whitebalance_again
+balance -60 -60 true
+capture whitebalance_reversed
+balance -60 -60 false
+capture whitebalance_paused
+[[ $(bash "$cli" --output "${names[0]}" --temperature) == -60 ]]
+# Resetting a display also clears its temperature and tint.
+bash "$cli" --output "${names[0]}" default
+bash "$cli" --output "${names[1]}" default
+[[ $(bash "$cli" --output "${names[0]}" --temperature) == 0 ]]
+[[ $(bash "$cli" --output "${names[1]}" --tint) == 0 ]]
+capture whitebalance_neutral
+"$probe" --white-balance whitebalance.png whitebalance_again.png whitebalance_reversed.png whitebalance_paused.png whitebalance_neutral.png

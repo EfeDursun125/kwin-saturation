@@ -56,3 +56,34 @@ if actual=$(bash "$cli" 2>"$test_config_dir/usage"); then
 fi
 [[ "$actual" == 'current saturation: 0' ]]
 [[ -s "$test_config_dir/usage" ]]
+
+expect_adjustment() {
+	local expected=$1 actual
+	actual=$(bash "$cli" --output DP-1 --tint)
+	if [[ "$actual" != "$expected" ]]; then
+		echo "Expected tint $expected, got $actual" >&2
+		exit 1
+	fi
+}
+
+tint=("${group[@]}" --group Tint --key DP-1)
+expect_adjustment 0
+for pair in 25=25 -25=-25 +7=7 ' 08 =8' 999=100 -999=-100 1.5=0 banana=0 =0 2147483648=0 99999999999999999999=0; do
+	kwriteconfig6 "${tint[@]}" -- "${pair%=*}"
+	expect_adjustment "${pair##*=}"
+done
+kwriteconfig6 "${tint[@]}" 12
+[[ $(bash "$cli" --output DP-1 --temperature) == 0 ]]
+
+# Rejected values must leave the saved setting alone.
+for invalid in 101 -101 1.5 banana ''; do
+	if bash "$cli" --output DP-1 --tint "$invalid" 2>/dev/null; then
+		echo "Accepted invalid tint: $invalid" >&2
+		exit 1
+	fi
+done
+if bash "$cli" --tint 5 2>/dev/null; then
+	echo "Accepted a tint without a display" >&2
+	exit 1
+fi
+expect_adjustment 12

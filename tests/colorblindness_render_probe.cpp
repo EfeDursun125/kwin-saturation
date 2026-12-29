@@ -2,6 +2,7 @@
 #include <QApplication>
 #include <QImage>
 #include <QScreen>
+#include <QTimer>
 #include <QWidget>
 #include <cstdlib>
 #include <iostream>
@@ -44,6 +45,35 @@ int checkImages(char **files)
 		&& closeColor(restored.pixelColor(left), original)
 		&& closeColor(restored.pixelColor(right), gray));
 }
+
+int checkWhiteBalance(char **files)
+{
+	const QImage adjusted(QString::fromLocal8Bit(files[0]));
+	const QImage repeated(QString::fromLocal8Bit(files[1]));
+	const QImage reversed(QString::fromLocal8Bit(files[2]));
+	const QImage paused(QString::fromLocal8Bit(files[3]));
+	const QImage neutral(QString::fromLocal8Bit(files[4]));
+	const QPoint left(240, 70), right(720, 70);
+	for (const QImage *image : {&adjusted, &repeated, &reversed, &paused, &neutral})
+	{
+		if (image->size() != QSize(960, 360))
+			return 1;
+		std::cout << "White left: " << image->pixelColor(left).name().toStdString()
+			<< " Right: " << image->pixelColor(right).name().toStdString() << '\n';
+	}
+	const QColor cool = adjusted.pixelColor(left), magenta = adjusted.pixelColor(right);
+	const QColor warm = reversed.pixelColor(left), green = reversed.pixelColor(right);
+	const QColor coolGray = adjusted.pixelColor(240, 150);
+	const QColor white(Qt::white);
+	return !(cool.blue() > cool.green() && cool.green() > cool.red()
+		&& warm.red() > warm.green() && warm.green() > warm.blue()
+		&& magenta.red() > magenta.green() && magenta.blue() > magenta.green()
+		&& green.green() > green.red() && green.green() > green.blue()
+		&& coolGray.blue() > coolGray.green() && coolGray.green() > coolGray.red()
+		&& closeColor(cool, repeated.pixelColor(left)) && closeColor(magenta, repeated.pixelColor(right))
+		&& closeColor(paused.pixelColor(left), white) && closeColor(paused.pixelColor(right), white)
+		&& closeColor(neutral.pixelColor(left), white) && closeColor(neutral.pixelColor(right), white));
+}
 }
 
 int main(int argc, char **argv)
@@ -52,6 +82,11 @@ int main(int argc, char **argv)
 	{
 		QCoreApplication app(argc, argv);
 		return checkImages(argv + 1);
+	}
+	if (argc == 7 && QString::fromLocal8Bit(argv[1]) == QStringLiteral("--white-balance"))
+	{
+		QCoreApplication app(argc, argv);
+		return checkWhiteBalance(argv + 2);
 	}
 
 	QApplication app(argc, argv);
@@ -63,6 +98,18 @@ int main(int argc, char **argv)
 	window.setWindowFlags(Qt::FramelessWindowHint);
 	window.setStyleSheet(QStringLiteral("background-color: rgb(210, 40, 60)"));
 	window.setFixedSize(880, 220);
+	QWidget white(&window);
+	white.setStyleSheet(QStringLiteral("background-color: white"));
+	white.setGeometry(0, 0, 880, 60);
+	QWidget damage(&white);
+	damage.setGeometry(20, 20, 20, 20);
+	QTimer timer;
+	QObject::connect(&timer, &QTimer::timeout, &damage, [&damage]
+	{
+		damage.setVisible(!damage.isVisible());
+	});
+	damage.setStyleSheet(QStringLiteral("background-color: black"));
+	timer.start(150);
 	window.show();
 	return app.exec();
 }
