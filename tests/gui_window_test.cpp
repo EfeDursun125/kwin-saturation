@@ -144,6 +144,7 @@ private slots:
 		QVERIFY(!m_effects.loaded);
 		enabled->setChecked(true);
 		QTRY_COMPARE(badge->text(), QStringLiteral("Connected"));
+		QTRY_VERIFY(m_effects.loaded);
 		QVERIFY(KConfigGroup(KSharedConfig::openConfig(QStringLiteral("kwinrc")),
 			QStringLiteral("Plugins")).readEntry(QStringLiteral("saturationeffectEnabled"), false));
 	}
@@ -437,6 +438,26 @@ private slots:
 		QTest::mouseClick(&toggle, Qt::LeftButton);
 		QTest::keyClick(&toggle, Qt::Key_Space);
 		QCOMPARE(changes.count(), 3);
+	}
+
+	void togglingKeepsThePanelOpen()
+	{
+		DigitalVibranceWindow window;
+		window.show();
+		auto *const controls = window.findChild<QWidget *>(QStringLiteral("controls"));
+		auto *const enabled = window.findChild<QCheckBox *>(QStringLiteral("enableCheckBox"));
+		auto *const badge = window.findChild<QLabel *>(QStringLiteral("statusBadge"));
+		QVERIFY(controls && enabled && badge);
+		QTRY_VERIFY(controls->isVisible());
+		enabled->setFocus();
+		for (const QString &status : {QStringLiteral("Connected"), QStringLiteral("Paused")})
+		{
+			// Hiding the controls while KWin replies collapses the window and drops the focus.
+			QTest::keyClick(enabled, Qt::Key_Space);
+			QVERIFY(controls->isVisible());
+			QCOMPARE(window.focusWidget(), enabled);
+			QTRY_COMPARE(badge->text(), status);
+		}
 	}
 
 	void pausePreservesChosenValue()

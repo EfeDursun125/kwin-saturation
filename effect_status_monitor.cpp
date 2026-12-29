@@ -52,8 +52,6 @@ void EffectStatusMonitor::setEffectEnabled(bool enabled)
 		return;
 
 	m_enabled = enabled;
-	m_state = State::Checking;
-	emit statusChanged();
 	refresh(true);
 }
 
