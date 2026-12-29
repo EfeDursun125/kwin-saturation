@@ -20,7 +20,6 @@
 #include <algorithm>
 #include <cmath>
 #include <span>
-#include <type_traits>
 
 namespace KWin
 {
@@ -181,31 +180,16 @@ SaturationEffect::PaintResult SaturationEffect::paintScreen(const RenderTarget &
 	const QScopedValueRollback<float> pass(m_paintLevel,
 		screen ? m_outputLevels.value(screen->name(), m_defaultLevel) : m_defaultLevel);
 	const QVector3D gains = screen ? m_outputGains.value(screen->name(), neutralGains) : neutralGains;
-	const auto paint = [&] { return effects->paintScreen(renderTarget, viewport, mask, region, screen); };
 	if (gains == neutralGains)
-		return paint();
+		return effects->paintScreen(renderTarget, viewport, mask, region, screen);
 
-	const auto adjust = [&]
+	// Adjust the finished scene. A guard also works on KWin versions where paintScreen returns void.
+	const auto adjust = qScopeGuard([&]()
 	{
 		const bool transformed = mask & (PAINT_SCREEN_TRANSFORMED | PAINT_SCREEN_WITH_TRANSFORMED_WINDOWS);
 		applyWhiteBalance(renderTarget, viewport, transformed ? Region(viewport.deviceRect()) : region, gains);
-	};
-	// Preserve the success result on KWin versions with fallible paint methods.
-	return [&]<typename Paint>(Paint draw)
-	{
-		if constexpr (std::is_void_v<std::invoke_result_t<Paint>>)
-		{
-			draw();
-			adjust();
-		}
-		else
-		{
-			const bool success = draw();
-			if (success)
-				adjust();
-			return success;
-		}
-	}(paint);
+	});
+	return effects->paintScreen(renderTarget, viewport, mask, region, screen);
 }
 
 SaturationEffect::PaintResult SaturationEffect::paintWindow(const RenderTarget &renderTarget,
