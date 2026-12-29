@@ -71,6 +71,17 @@ void EffectStatusMonitor::refresh(bool tryLoading)
 	request(message, Query::Properties);
 }
 
+void EffectStatusMonitor::setPolling(bool enabled)
+{
+	if (!enabled)
+	{
+		m_timer.stop();
+		return;
+	}
+	refresh();
+	m_timer.start();
+}
+
 void EffectStatusMonitor::requestEffect(const QString &method, Query query)
 {
 	QDBusMessage message = QDBusMessage::createMethodCall(service, path, interface, method);

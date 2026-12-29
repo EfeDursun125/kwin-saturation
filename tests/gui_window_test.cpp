@@ -32,8 +32,10 @@ class GuiTestEffects : public QObject
 public:
 	bool loaded = true;
 	bool present = true;
+	mutable int statusReads = 0;
 	QStringList loadedEffects() const
 	{
+		++statusReads;
 		return loaded ? QStringList{QStringLiteral("saturationeffect")} : QStringList{};
 	}
 	QStringList listOfEffects() const
@@ -458,6 +460,27 @@ private slots:
 			QCOMPARE(window.focusWidget(), enabled);
 			QTRY_COMPARE(badge->text(), status);
 		}
+	}
+
+	void hiddenWindowStopsPolling()
+	{
+		KConfigGroup(KSharedConfig::openConfig(QStringLiteral("kwinrc")), QStringLiteral("Plugins"))
+			.writeEntry(QStringLiteral("saturationeffectEnabled"), true);
+		DigitalVibranceWindow window;
+		window.show();
+		auto *const controls = window.findChild<QWidget *>(QStringLiteral("controls"));
+		QVERIFY(controls);
+		QTRY_VERIFY(controls->isVisible());
+		window.hide();
+		QTest::qWait(200); // let requests already sent finish
+		const int reads = m_effects.statusReads;
+		m_effects.loaded = false;
+		QTest::qWait(5500); // longer than one polling interval
+		QCOMPARE(m_effects.statusReads, reads);
+
+		// Showing the window again checks at once instead of after an interval.
+		window.show();
+		QTRY_VERIFY_WITH_TIMEOUT(!controls->isVisible(), 1000);
 	}
 
 	void pausePreservesChosenValue()

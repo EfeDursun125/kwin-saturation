@@ -31,6 +31,7 @@ public:
 	}
 	void setEffectEnabled(bool enabled);
 	void refresh(bool tryLoading = false);
+	void setPolling(bool enabled);
 
 signals:
 	void statusChanged();
