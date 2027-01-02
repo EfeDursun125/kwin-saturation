@@ -1,6 +1,6 @@
 pkgname=kwin-saturation
 pkgver=1.0.0
-pkgrel=6
+pkgrel=7
 pkgdesc="KWin saturation boost effect for KDE Plasma 6"
 arch=('x86_64')
 url="https://github.com/EfeDursun125/kwin-saturation"
@@ -23,7 +23,7 @@ makedepends=(
     'vulkan-headers'
 )
 
-_commit=0f8ad16b965357ed40673e442f4525e418f78ba0
+_commit=1f361656b94cdb03c89aca2fdddbb9790f7235d7
 source=("$pkgname::git+$url.git#commit=$_commit")
 sha256sums=('SKIP')
 conflicts=('kwin-saturation-git')
