@@ -275,6 +275,19 @@ void DigitalVibranceWindow::resizeEvent(QResizeEvent *event)
 	}
 }
 
+// KWin has no signal for effect changes. Don't keep asking from the tray.
+void DigitalVibranceWindow::showEvent(QShowEvent *event)
+{
+	QWidget::showEvent(event);
+	m_effectMonitor.setPolling(true);
+}
+
+void DigitalVibranceWindow::hideEvent(QHideEvent *event)
+{
+	QWidget::hideEvent(event);
+	m_effectMonitor.setPolling(false);
+}
+
 void DigitalVibranceWindow::showWindow()
 {
 	showNormal();
@@ -297,6 +310,10 @@ void DigitalVibranceWindow::setupTray()
 
 	m_trayMenu->setPalette(m_theme.colors());
 	auto *const menu = m_trayMenu;
+	connect(menu, &QMenu::aboutToShow, this, [this]()
+	{
+		m_effectMonitor.refresh();
+	});
 	menu->addAction(tr("Show Digital Vibrance"), this, &DigitalVibranceWindow::showWindow);
 	menu->addSeparator();
 	m_trayEnableAction = menu->addAction(tr("Enable effect"));

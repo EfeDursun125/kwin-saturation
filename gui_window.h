@@ -15,8 +15,10 @@
 
 class QAction;
 class QCloseEvent;
+class QHideEvent;
 class QMenu;
 class QResizeEvent;
+class QShowEvent;
 class QPushButton;
 class PresetIndicator;
 class QSystemTrayIcon;
@@ -34,6 +36,8 @@ public:
 protected:
 	void closeEvent(QCloseEvent *event) override;
 	void resizeEvent(QResizeEvent *event) override;
+	void showEvent(QShowEvent *event) override;
+	void hideEvent(QHideEvent *event) override;
 
 private:
 	void applyTheme();

@@ -160,7 +160,7 @@ case "$family" in
     fedora)
         run sudo dnf install gcc-c++ make cmake extra-cmake-modules \
             kwin-devel qt6-qtbase-devel qt6-qtsvg-devel qt6-qttools kf6-kconfig-devel \
-            vulkan-headers vulkan-loader-devel
+            libepoxy-devel libdrm-devel vulkan-headers vulkan-loader-devel
         ;;
 esac
 

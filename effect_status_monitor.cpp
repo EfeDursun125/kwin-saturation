@@ -52,8 +52,6 @@ void EffectStatusMonitor::setEffectEnabled(bool enabled)
 		return;
 
 	m_enabled = enabled;
-	m_state = State::Checking;
-	emit statusChanged();
 	refresh(true);
 }
 
@@ -71,6 +69,17 @@ void EffectStatusMonitor::refresh(bool tryLoading)
 		QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("GetAll"));
 	message << interface;
 	request(message, Query::Properties);
+}
+
+void EffectStatusMonitor::setPolling(bool enabled)
+{
+	if (!enabled)
+	{
+		m_timer.stop();
+		return;
+	}
+	refresh();
+	m_timer.start();
 }
 
 void EffectStatusMonitor::requestEffect(const QString &method, Query query)
